@@ -6,7 +6,7 @@
   "publisher": "Shy",
   "repository": {
     "type": "git",
-    "url": "https://github.com/1208nn/cube-code.git"
+    "url": "https://github.com/1208nn/Cube-code.git"
   },
   "engines": {
     "vscode": "^1.125.0"
