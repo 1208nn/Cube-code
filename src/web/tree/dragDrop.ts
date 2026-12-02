@@ -50,8 +50,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     const bucket = target.bucket;
     let location: string;
     if (target.kind === "file") {
-      // Dropping onto a file uploads into that file's parent folder (i.e. the
-      // same level as the file), which feels natural when organizing uploads.
+      // Dropping onto a file uploads into its parent folder.
       const key = nodeKey(target);
       location = key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "";
     } else if (target.kind === "dir") {

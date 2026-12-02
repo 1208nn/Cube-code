@@ -30,7 +30,6 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       ancestor = ancestor.slice(0, ancestor.lastIndexOf("/"));
       this.cache.delete(`${bucket}::${ancestor}`);
     }
-    // Always clear the bucket-root cache too.
     this.cache.delete(`${bucket}::`);
     this._onDidChangeTreeData.fire();
   }

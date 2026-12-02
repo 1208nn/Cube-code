@@ -85,10 +85,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }),
   );
 
-  // Resolve the file nodes a view command should act on. VS Code passes
-  // (clickedItem, selectedItems[]) for multi-select context menus, but we also
-  // fall back to the tracked selection so the command works from keybindings /
-  // command palette too.
+  // Fall back to the tracked selection for keybindings / palette (no args).
   const selectedFileNodes = (
     node: CubeNode | undefined,
     nodes?: readonly CubeNode[],
@@ -455,8 +452,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           const sep = k.indexOf("::");
           tree.invalidate(k.slice(0, sep), k.slice(sep + 2));
         }
-        // Close any open editor tabs for the deleted files so the right side
-        // doesn't keep showing a now-deleted file.
         await closeDeletedTabs(targets);
         await vscode.window.showInformationMessage(
           `Cube：已删除 ${targets.length} 个文件。`,

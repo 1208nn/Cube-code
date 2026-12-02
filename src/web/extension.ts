@@ -49,9 +49,8 @@ export async function activate(
   );
 
   await updateContextKeys(context);
-  // Re-sync toggle context keys now that all contributed menus are registered, so the
-  // title-bar items reflect the saved settings immediately (not only after the first
-  // tree refresh triggered by the bucket list loading).
+  // Sync toggle context keys now that menus are registered, so the title-bar
+  // toggles reflect saved settings immediately.
   syncToggleContextKeys();
 }
 

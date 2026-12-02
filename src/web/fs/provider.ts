@@ -58,10 +58,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     private readonly onMutated: (bucket: string, location: string) => void,
   ) {}
 
-  /**
-   * Returns a Disposable that cleans up internal listeners.
-   * The caller must push this into `context.subscriptions`.
-   */
+  /** Register internal cleanup; push the returned Disposable into subscriptions. */
   register(): vscode.Disposable {
     // When a cube file's editor is closed, discard any pending draft so an
     // in-flight upload for that file is aborted.
@@ -173,8 +170,6 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     if (!key || key.endsWith("/")) {
       throw vscode.FileSystemError.FileIsADirectory(uri);
     }
-    // Defer the actual backend write: cache the new content and report success
-    // to VS Code right away, then kick off the upload in the background.
     const pendingKey = uri.toString();
     this.pendingWrites.set(pendingKey, { uri, content });
     void this.flushPending(pendingKey);
@@ -204,9 +199,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       await uploadLatest();
     } catch (e) {
       if (e instanceof ApiError && /已存在|exists/i.test(e.message)) {
-        // The object already exists on the backend. Ask the user to force an
-        // overwrite (delete then re-upload) — this prompt fires *during* the
-        // upload, not at edit time.
+        // Ask the user to force an overwrite (delete then re-upload).
         const choice = await vscode.window.showInformationMessage(
           `文件已存在：${fileName}\n是否强制覆盖（删除后重新上传）？`,
           { modal: false },
