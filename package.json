@@ -9,7 +9,7 @@
     "url": "https://github.com/1208nn/Cube-code.git"
   },
   "engines": {
-    "vscode": "^1.125.0"
+    "vscode": "^1.146.0"
   },
   "categories": [
     "Other"
