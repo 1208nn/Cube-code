@@ -15,9 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/setup@v3
         with:
-          cache: pnpm
-      - run: pn i --frozen-lockfile
+          version: 12
+          runtime: node@26
+          cache: true
       - run: pnx @vscode/vsce publish --oidc
