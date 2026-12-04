@@ -1,6 +1,7 @@
 {
   "name": "cube-oss",
   "displayName": "精弘立方存储",
+  "icon": "media/logo.png",
   "description": "Manage your Cube OSS in your code.",
   "version": "0.3.2",
   "publisher": "Shy",
