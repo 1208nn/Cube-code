@@ -219,7 +219,9 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           await uploadLatest();
         } else {
           await vscode.window.showInformationMessage(
-            vscode.l10n.t("Cube: Overwrite cancelled; changes are still staged."),
+            vscode.l10n.t(
+              "Cube: Overwrite cancelled; changes are still staged.",
+            ),
           );
           return;
         }

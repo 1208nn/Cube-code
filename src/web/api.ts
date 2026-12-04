@@ -32,7 +32,9 @@ export class AuthError extends Error {
 }
 
 export class ConfigError extends Error {
-  constructor(message = vscode.l10n.t("Cube OSS backend URL is not configured")) {
+  constructor(
+    message = vscode.l10n.t("Cube OSS backend URL is not configured"),
+  ) {
     super(message);
     this.name = "ConfigError";
   }

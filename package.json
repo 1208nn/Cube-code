@@ -1,104 +1,33 @@
 {
   "name": "cube-oss",
   "displayName": "%displayName%",
-  "icon": "media/logo.png",
-  "description": "%description%",
   "version": "0.3.2",
-  "publisher": "Shy",
-  "license": "GPL-3.0-or-later",
+  "description": "%description%",
+  "categories": [
+    "Other"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/1208nn/Cube-code.git"
   },
-  "engines": {
-    "vscode": "^1.146.0"
-  },
-  "categories": [
-    "Other"
-  ],
-  "activationEvents": [],
+  "license": "GPL-3.0-or-later",
+  "publisher": "Shy",
   "browser": "./dist/web/extension.js",
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "compile-web": "pnpm run check-types && pnpm run lint && node esbuild.js",
+    "lint": "eslint src",
+    "package-web": "pnpm run check-types && pnpm run lint && node esbuild.js --production",
+    "run-in-browser": "vscode-test-web --browserType=chromium --extensionDevelopmentPath=. .",
+    "pretest": "pnpm run compile-web",
+    "test": "vscode-test-web --browserType=chromium --extensionDevelopmentPath=. --extensionTestsPath=dist/web/test/suite/extensionTests.js",
+    "vscode:prepublish": "pnpm run package-web",
+    "watch-web": "npm-run-all -p watch-web:*",
+    "watch-web:esbuild": "node esbuild.js --watch",
+    "watch-web:tsc": "tsc --noEmit --watch --project tsconfig.json"
+  },
   "l10n": "./l10n",
   "contributes": {
-    "configuration": {
-      "title": "Cube OSS",
-      "properties": {
-        "cube-oss.apiUrl": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "%config.apiUrl%"
-        },
-        "cube-oss.downloadDirectory": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "%config.downloadDirectory%"
-        },
-        "cube-oss.webpConvertible": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".gif",
-            ".tif",
-            ".tiff",
-            ".bmp"
-          ],
-          "markdownDescription": "%config.webpConvertible%"
-        },
-        "cube-oss.convertWebp": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "%config.convertWebp%"
-        },
-        "cube-oss.useUuid": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "%config.useUuid%"
-        }
-      }
-    },
-    "keybindings": [
-      {
-        "key": "delete",
-        "command": "cube.deleteFile",
-        "when": "focusedView == 'cubeExplorer'"
-      },
-      {
-        "key": "f2",
-        "command": "cube.renameFile",
-        "when": "focusedView == 'cubeExplorer'"
-      }
-    ],
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "cube",
-          "title": "Cube OSS",
-          "icon": "media/cube.svg"
-        }
-      ]
-    },
-    "views": {
-      "cube": [
-        {
-          "id": "cubeExplorer",
-          "icon": "media/cube.svg",
-          "name": "%view.explorer%",
-          "contextualTitle": "Cube OSS"
-        }
-      ]
-    },
-    "viewsWelcome": [
-      {
-        "view": "cubeExplorer",
-        "contents": "%viewsWelcome%",
-        "when": "!cube-oss.hasApiKey"
-      }
-    ],
     "commands": [
       {
         "command": "cube.setApiKey",
@@ -192,6 +121,59 @@
         "title": "%command.previewImage%",
         "category": "Cube",
         "icon": "$(eye)"
+      }
+    ],
+    "configuration": {
+      "title": "Cube OSS",
+      "properties": {
+        "cube-oss.apiUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.apiUrl%"
+        },
+        "cube-oss.downloadDirectory": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%config.downloadDirectory%"
+        },
+        "cube-oss.webpConvertible": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".gif",
+            ".tif",
+            ".tiff",
+            ".bmp"
+          ],
+          "markdownDescription": "%config.webpConvertible%"
+        },
+        "cube-oss.convertWebp": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.convertWebp%"
+        },
+        "cube-oss.useUuid": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%config.useUuid%"
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "key": "delete",
+        "command": "cube.deleteFile",
+        "when": "focusedView == 'cubeExplorer'"
+      },
+      {
+        "key": "f2",
+        "command": "cube.renameFile",
+        "when": "focusedView == 'cubeExplorer'"
       }
     ],
     "menus": {
@@ -289,20 +271,43 @@
           "group": "3_delete"
         }
       ]
-    }
+    },
+    "views": {
+      "cube": [
+        {
+          "id": "cubeExplorer",
+          "icon": "media/cube.svg",
+          "name": "%view.explorer%",
+          "contextualTitle": "Cube OSS"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cube",
+          "title": "Cube OSS",
+          "icon": "media/cube.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "cubeExplorer",
+        "contents": "%viewsWelcome%",
+        "when": "!cube-oss.hasApiKey"
+      }
+    ]
   },
-  "scripts": {
-    "test": "vscode-test-web --browserType=chromium --extensionDevelopmentPath=. --extensionTestsPath=dist/web/test/suite/extensionTests.js",
-    "pretest": "pnpm run compile-web",
-    "vscode:prepublish": "pnpm run package-web",
-    "compile-web": "pnpm run check-types && pnpm run lint && node esbuild.js",
-    "watch-web": "npm-run-all -p watch-web:*",
-    "watch-web:esbuild": "node esbuild.js --watch",
-    "watch-web:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package-web": "pnpm run check-types && pnpm run lint && node esbuild.js --production",
-    "check-types": "tsc --noEmit",
-    "lint": "eslint src",
-    "run-in-browser": "vscode-test-web --browserType=chromium --extensionDevelopmentPath=. ."
+  "activationEvents": [],
+  "prettier": {
+    "plugins": [
+      "prettier-plugin-packagejson"
+    ]
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
   },
   "devDependencies": {
     "@types/assert": "^1.5.11",
@@ -320,11 +325,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0"
   },
-  "overrides": {
-    "diff": "^8.0.4",
-    "serialize-javascript": "^7.0.6"
+  "engines": {
+    "vscode": "^1.146.0"
   },
-  "prettier": {
-    "plugins": ["prettier-plugin-packagejson"]
-  }
+  "icon": "media/logo.png"
 }

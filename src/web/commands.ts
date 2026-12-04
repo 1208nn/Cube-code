@@ -35,10 +35,15 @@ function runSafely(fn: CommandFn): CommandFn {
           await vscode.commands.executeCommand("cube.setApiUrl");
         }
       } else if (e instanceof ApiError) {
-        await vscode.window.showErrorMessage(vscode.l10n.t("Cube: {0}", e.message));
+        await vscode.window.showErrorMessage(
+          vscode.l10n.t("Cube: {0}", e.message),
+        );
       } else {
         await vscode.window.showErrorMessage(
-          vscode.l10n.t("Cube: {0}", e instanceof Error ? e.message : String(e)),
+          vscode.l10n.t(
+            "Cube: {0}",
+            e instanceof Error ? e.message : String(e),
+          ),
         );
       }
       return undefined;
@@ -348,10 +353,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: vscode.l10n.t(
-              "Cube: Downloading {0} files",
-              targets.length,
-            ),
+            title: vscode.l10n.t("Cube: Downloading {0} files", targets.length),
             cancellable: false,
           },
           async (progress) => {

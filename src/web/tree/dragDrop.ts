@@ -43,7 +43,9 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     }
     if (!target) {
       await vscode.window.showWarningMessage(
-        vscode.l10n.t("Cube: Drop files onto a bucket, folder, or file to upload."),
+        vscode.l10n.t(
+          "Cube: Drop files onto a bucket, folder, or file to upload.",
+        ),
       );
       return;
     }
