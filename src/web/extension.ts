@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { CubeClient } from "./api";
 import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
+import { registerLanguageFeatures } from "./language";
 import {
   getApiKey,
   getApiUrl,
@@ -37,6 +38,7 @@ export async function activate(
       isCaseSensitive: true,
     }),
     ...registerCommands({ context, client, tree, treeView }),
+    ...registerLanguageFeatures({ client }),
     context.secrets.onDidChange(() => {
       void updateContextKeys(context).then(() => tree.refresh());
     }),

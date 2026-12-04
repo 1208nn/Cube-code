@@ -30,6 +30,7 @@
   "Cube: Uploaded {0} files to {1}.": "Cube：已上传 {0} 个文件到 {1}。",
   "Cube: Uploading to {0}": "Cube：正在上传到 {0}",
   "Cube: {0}": "Cube：{0}",
+  "Cube reference points to a missing file: {0}/{1}": "Cube 引用指向的文件不存在：{0}/{1}",
   "Delete": "删除",
   "Delete {0} selected files? This cannot be undone.": "确定要删除选中的 {0} 个文件吗？此操作不可撤销。",
   "Deleting folders is not supported by Cube OSS": "Cube OSS 不支持删除文件夹",
@@ -56,6 +57,7 @@
   "Select a single file to rename.": "请选择单个文件进行重命名。",
   "Set API Key": "设置 API Key",
   "Set API URL": "设置 API 地址",
+  "Size: {0}": "大小：{0}",
   "Upload": "上传",
   "Upload to new folder {0}": "上传到新文件夹 {0}",
   "Upload to {0}": "上传到 {0}"
