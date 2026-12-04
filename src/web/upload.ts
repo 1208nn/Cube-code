@@ -43,7 +43,10 @@ export async function uploadFiles(
   await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
-      title: `Cube: uploading to ${bucket}${location ? "/" + location : ""}`,
+      title: vscode.l10n.t(
+        "Cube: Uploading to {0}",
+        `${bucket}${location ? "/" + location : ""}`,
+      ),
       cancellable: false,
     },
     async (progress) => {
@@ -64,6 +67,10 @@ export async function uploadFiles(
   );
   tree.invalidate(bucket, location);
   await vscode.window.showInformationMessage(
-    `Cube：已上传 ${uris.length} 个文件到 ${bucket}${location ? "/" + location : ""}。`,
+    vscode.l10n.t(
+      "Cube: Uploaded {0} files to {1}.",
+      uris.length,
+      `${bucket}${location ? "/" + location : ""}`,
+    ),
   );
 }

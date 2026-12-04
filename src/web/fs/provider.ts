@@ -200,22 +200,26 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     } catch (e) {
       if (e instanceof ApiError && /已存在|exists/i.test(e.message)) {
         // Ask the user to force an overwrite (delete then re-upload).
+        const overwriteLabel = vscode.l10n.t("Force Overwrite");
         const choice = await vscode.window.showInformationMessage(
-          `文件已存在：${fileName}\n是否强制覆盖（删除后重新上传）？`,
+          vscode.l10n.t(
+            "File already exists: {0}\nForce overwrite (delete and re-upload)?",
+            fileName,
+          ),
           { modal: false },
-          "强制覆盖",
-          "取消",
+          overwriteLabel,
+          vscode.l10n.t("Cancel"),
         );
         // The editor may have been closed while the prompt was showing.
         if (!this.pendingWrites.has(pendingKey)) {
           return;
         }
-        if (choice === "强制覆盖") {
+        if (choice === overwriteLabel) {
           await this.client.delete(bucket, objKey);
           await uploadLatest();
         } else {
           await vscode.window.showInformationMessage(
-            "Cube：已取消覆盖，更改仍暂存。",
+            vscode.l10n.t("Cube: Overwrite cancelled; changes are still staged."),
           );
           return;
         }
@@ -231,7 +235,9 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this._onDidChangeFile.fire([
       { type: vscode.FileChangeType.Changed, uri: entry.uri },
     ]);
-    await vscode.window.showInformationMessage("Cube：已保存到 OSS。");
+    await vscode.window.showInformationMessage(
+      vscode.l10n.t("Cube: Saved to OSS."),
+    );
   }
 
   async delete(
@@ -241,7 +247,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { bucket, key } = parseUri(uri);
     if (!key || key.endsWith("/")) {
       throw vscode.FileSystemError.NoPermissions(
-        "Deleting folders is not supported by Cube OSS",
+        vscode.l10n.t("Deleting folders is not supported by Cube OSS"),
       );
     }
     await this.client.delete(bucket, key);
@@ -251,7 +257,9 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   createDirectory(_uri: vscode.Uri): void {
     throw vscode.FileSystemError.NoPermissions(
-      "Folders are created implicitly by the upload location; upload a file into a new folder path instead",
+      vscode.l10n.t(
+        "Folders are created implicitly by the upload location; upload a file into a new folder path instead",
+      ),
     );
   }
 
@@ -261,7 +269,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     _options: { overwrite: boolean },
   ): void {
     throw vscode.FileSystemError.NoPermissions(
-      "Renaming is not supported by Cube OSS",
+      vscode.l10n.t("Renaming is not supported by Cube OSS"),
     );
   }
 }

@@ -1,8 +1,8 @@
 {
   "name": "cube-oss",
-  "displayName": "精弘立方存储",
+  "displayName": "%displayName%",
   "icon": "media/logo.png",
-  "description": "Manage your Cube OSS in your code.",
+  "description": "%description%",
   "version": "0.3.2",
   "publisher": "Shy",
   "license": "GPL-3.0-or-later",
@@ -18,6 +18,7 @@
   ],
   "activationEvents": [],
   "browser": "./dist/web/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "configuration": {
       "title": "Cube OSS",
@@ -25,12 +26,12 @@
         "cube-oss.apiUrl": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Cube OSS 后端地址。"
+          "markdownDescription": "%config.apiUrl%"
         },
         "cube-oss.downloadDirectory": {
           "type": "string",
           "default": "",
-          "markdownDescription": "默认下载目录。"
+          "markdownDescription": "%config.downloadDirectory%"
         },
         "cube-oss.webpConvertible": {
           "type": "array",
@@ -46,17 +47,17 @@
             ".tiff",
             ".bmp"
           ],
-          "markdownDescription": "开启 WebP 转换时，仅这些扩展名的图片会被转换。"
+          "markdownDescription": "%config.webpConvertible%"
         },
         "cube-oss.convertWebp": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "开启后，上传时白名单内的图片会转换为 WebP。"
+          "markdownDescription": "%config.convertWebp%"
         },
         "cube-oss.useUuid": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "开启后，上传文件会使用 UUID 重命名。"
+          "markdownDescription": "%config.useUuid%"
         }
       }
     },
@@ -86,7 +87,7 @@
         {
           "id": "cubeExplorer",
           "icon": "media/cube.svg",
-          "name": "资源管理器",
+          "name": "%view.explorer%",
           "contextualTitle": "Cube OSS"
         }
       ]
@@ -94,101 +95,101 @@
     "viewsWelcome": [
       {
         "view": "cubeExplorer",
-        "contents": "连接你的 Cube OSS 后端。\n[设置 API 地址](command:cube.setApiUrl)\n[设置 API Key](command:cube.setApiKey)",
+        "contents": "%viewsWelcome%",
         "when": "!cube-oss.hasApiKey"
       }
     ],
     "commands": [
       {
         "command": "cube.setApiKey",
-        "title": "设置 API Key",
+        "title": "%command.setApiKey%",
         "category": "Cube"
       },
       {
         "command": "cube.setApiUrl",
-        "title": "设置 API 地址",
+        "title": "%command.setApiUrl%",
         "category": "Cube"
       },
       {
         "command": "cube.clearApiKey",
-        "title": "清除 API Key",
+        "title": "%command.clearApiKey%",
         "category": "Cube"
       },
       {
         "command": "cube.refresh",
-        "title": "刷新",
+        "title": "%command.refresh%",
         "category": "Cube",
         "icon": "$(refresh)"
       },
       {
         "command": "cube.setFilenameKeep",
-        "title": "保留文件名",
+        "title": "%command.filenameKeep%",
         "category": "Cube"
       },
       {
         "command": "cube.setFilenameRandom",
-        "title": "开启随机文件名",
+        "title": "%command.filenameRandom%",
         "category": "Cube"
       },
       {
         "command": "cube.setFormatWebp",
-        "title": "转换为 WebP",
+        "title": "%command.formatWebp%",
         "category": "Cube"
       },
       {
         "command": "cube.setFormatKeep",
-        "title": "保留原格式",
+        "title": "%command.formatKeep%",
         "category": "Cube"
       },
       {
         "command": "cube.openSettings",
-        "title": "更多设置...",
+        "title": "%command.openSettings%",
         "category": "Cube"
       },
       {
         "command": "cube.uploadFile",
-        "title": "上传文件...",
+        "title": "%command.uploadFile%",
         "category": "Cube",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "cube.newFolder",
-        "title": "新建文件夹...",
+        "title": "%command.newFolder%",
         "category": "Cube",
         "icon": "$(new-folder)"
       },
       {
         "command": "cube.downloadFile",
-        "title": "下载",
+        "title": "%command.downloadFile%",
         "category": "Cube",
         "icon": "$(cloud-download)"
       },
       {
         "command": "cube.renameFile",
-        "title": "重命名",
+        "title": "%command.renameFile%",
         "category": "Cube",
         "icon": "$(edit)"
       },
       {
         "command": "cube.deleteFile",
-        "title": "删除",
+        "title": "%command.deleteFile%",
         "category": "Cube",
         "icon": "$(trash)"
       },
       {
         "command": "cube.copyFileUrl",
-        "title": "复制文件地址",
+        "title": "%command.copyFileUrl%",
         "category": "Cube",
         "icon": "$(link)"
       },
       {
         "command": "cube.openFile",
-        "title": "打开文件",
+        "title": "%command.openFile%",
         "category": "Cube"
       },
       {
         "command": "cube.previewImage",
-        "title": "预览图片",
+        "title": "%command.previewImage%",
         "category": "Cube",
         "icon": "$(eye)"
       }
@@ -214,25 +215,25 @@
           "command": "cube.setFilenameKeep",
           "when": "view == cubeExplorer && cube-oss.useUuid",
           "group": "2_options@1",
-          "title": "保留文件名"
+          "title": "%command.filenameKeep%"
         },
         {
           "command": "cube.setFilenameRandom",
           "when": "view == cubeExplorer && !cube-oss.useUuid",
           "group": "2_options@1",
-          "title": "开启随机文件名"
+          "title": "%command.filenameRandom%"
         },
         {
           "command": "cube.setFormatWebp",
           "when": "view == cubeExplorer && !cube-oss.convertWebp",
           "group": "2_options@2",
-          "title": "转换为 WebP"
+          "title": "%command.formatWebp%"
         },
         {
           "command": "cube.setFormatKeep",
           "when": "view == cubeExplorer && cube-oss.convertWebp",
           "group": "2_options@2",
-          "title": "保留原格式"
+          "title": "%command.formatKeep%"
         },
         {
           "command": "cube.setApiKey",
@@ -248,7 +249,7 @@
           "command": "cube.openSettings",
           "when": "view == cubeExplorer",
           "group": "9_more",
-          "title": "更多设置..."
+          "title": "%command.openSettings%"
         }
       ],
       "view/item/context": [

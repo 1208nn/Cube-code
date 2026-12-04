@@ -1,3 +1,5 @@
+import * as vscode from "vscode";
+
 export interface FileMeta {
   name: string;
   type?: "dir" | "image";
@@ -23,14 +25,14 @@ export class ApiError extends Error {
 }
 
 export class AuthError extends Error {
-  constructor(message = "Invalid or missing API key") {
+  constructor(message = vscode.l10n.t("Invalid or missing API key")) {
     super(message);
     this.name = "AuthError";
   }
 }
 
 export class ConfigError extends Error {
-  constructor(message = "cube.apiUrl is not configured") {
+  constructor(message = vscode.l10n.t("Cube OSS backend URL is not configured")) {
     super(message);
     this.name = "ConfigError";
   }
@@ -65,7 +67,10 @@ export class CubeClient {
       resp = await fetch(new URL(path, this.baseUrl()), { ...init, headers });
     } catch (e) {
       throw new ConfigError(
-        `Network error: ${e instanceof Error ? e.message : String(e)}`,
+        vscode.l10n.t(
+          "Network error: {0}",
+          e instanceof Error ? e.message : String(e),
+        ),
       );
     }
     if (resp.status === 401 || resp.status === 403) {
@@ -74,7 +79,7 @@ export class CubeClient {
     const wrap = (await resp.json()) as CommonRespWrap<T>;
     if (wrap.code !== OK_CODE) {
       throw new ApiError(
-        wrap.msg || `Request failed (code ${wrap.code})`,
+        wrap.msg || vscode.l10n.t("Request failed (code {0})", wrap.code),
         wrap.code,
       );
     }
@@ -139,11 +144,17 @@ export class CubeClient {
       resp = await fetch(this.fileUrl(bucket, objectKey));
     } catch (e) {
       throw new Error(
-        `Network error while downloading: ${e instanceof Error ? e.message : String(e)}`,
+        vscode.l10n.t(
+          "Network error while downloading: {0}",
+          e instanceof Error ? e.message : String(e),
+        ),
       );
     }
     if (!resp.ok) {
-      throw new ApiError(`Download failed (HTTP ${resp.status})`, resp.status);
+      throw new ApiError(
+        vscode.l10n.t("Download failed (HTTP {0})", resp.status),
+        resp.status,
+      );
     }
     return new Uint8Array(await resp.arrayBuffer());
   }

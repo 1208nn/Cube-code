@@ -43,7 +43,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     }
     if (!target) {
       await vscode.window.showWarningMessage(
-        "Cube: drop files onto a bucket, folder, or file to upload.",
+        vscode.l10n.t("Cube: Drop files onto a bucket, folder, or file to upload."),
       );
       return;
     }
@@ -113,7 +113,10 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `Cube: uploading to ${bucket}${location ? "/" + location : ""}`,
+        title: vscode.l10n.t(
+          "Cube: Uploading to {0}",
+          `${bucket}${location ? "/" + location : ""}`,
+        ),
         cancellable: false,
       },
       async (progress) => {
@@ -135,7 +138,11 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     );
     this.tree.invalidate(bucket, location);
     await vscode.window.showInformationMessage(
-      `Cube：已上传 ${files.length} 个文件到 ${bucket}${location ? "/" + location : ""}。`,
+      vscode.l10n.t(
+        "Cube: Uploaded {0} files to {1}.",
+        files.length,
+        `${bucket}${location ? "/" + location : ""}`,
+      ),
     );
   }
 

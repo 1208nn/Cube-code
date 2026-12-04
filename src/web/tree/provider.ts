@@ -116,11 +116,14 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
           item.description = formatSize(node.meta.size);
         }
         if (node.meta.last_modified) {
-          item.tooltip = `${node.meta.name}\nModified: ${node.meta.last_modified}`;
+          item.tooltip = `${node.meta.name}\n${vscode.l10n.t(
+            "Modified: {0}",
+            node.meta.last_modified,
+          )}`;
         }
         item.command = {
           command: "cube.openFile",
-          title: "Open File",
+          title: vscode.l10n.t("Open File"),
           arguments: [node],
         };
         return item;

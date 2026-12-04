@@ -20,25 +20,25 @@ function runSafely(fn: CommandFn): CommandFn {
     } catch (e) {
       if (e instanceof AuthError) {
         const pick = await vscode.window.showErrorMessage(
-          "Cube：API Key 无效或缺失。",
-          "设置 API Key",
+          vscode.l10n.t("Cube: Invalid or missing API key."),
+          vscode.l10n.t("Set API Key"),
         );
         if (pick) {
           await vscode.commands.executeCommand("cube.setApiKey");
         }
       } else if (e instanceof ConfigError) {
         const pick = await vscode.window.showErrorMessage(
-          `Cube：${e.message}`,
-          "配置 API 地址",
+          vscode.l10n.t("Cube: {0}", e.message),
+          vscode.l10n.t("Set API URL"),
         );
         if (pick) {
           await vscode.commands.executeCommand("cube.setApiUrl");
         }
       } else if (e instanceof ApiError) {
-        await vscode.window.showErrorMessage(`Cube：${e.message}`);
+        await vscode.window.showErrorMessage(vscode.l10n.t("Cube: {0}", e.message));
       } else {
         await vscode.window.showErrorMessage(
-          `Cube：${e instanceof Error ? e.message : String(e)}`,
+          vscode.l10n.t("Cube: {0}", e instanceof Error ? e.message : String(e)),
         );
       }
       return undefined;
@@ -131,7 +131,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 
   const pickBucket = async (): Promise<string | undefined> => {
     const buckets = await client.listBuckets();
-    return vscode.window.showQuickPick(buckets, { title: "Cube：选择 bucket" });
+    return vscode.window.showQuickPick(buckets, {
+      title: vscode.l10n.t("Cube: Select a bucket"),
+    });
   };
 
   /**
@@ -164,7 +166,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const pickLocalFiles = (title: string) =>
     vscode.window.showOpenDialog({
       canSelectMany: true,
-      openLabel: "上传",
+      openLabel: vscode.l10n.t("Upload"),
       title,
     });
 
@@ -178,8 +180,8 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   return [
     reg("cube.setApiKey", async () => {
       const key = await vscode.window.showInputBox({
-        title: "Cube：设置 API Key",
-        prompt: "输入你的 Cube OSS 后端 API Key",
+        title: vscode.l10n.t("Cube: Set API Key"),
+        prompt: vscode.l10n.t("Enter your Cube OSS backend API key"),
         password: true,
         ignoreFocusOut: true,
       });
@@ -188,19 +190,25 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       }
       await setApiKey(context, key.trim());
       tree.refresh();
-      await vscode.window.showInformationMessage("Cube：已保存 API Key。");
+      await vscode.window.showInformationMessage(
+        vscode.l10n.t("Cube: API key saved."),
+      );
     }),
 
     reg("cube.clearApiKey", async () => {
       await clearApiKey(context);
       tree.refresh();
-      await vscode.window.showInformationMessage("Cube：已清除 API Key。");
+      await vscode.window.showInformationMessage(
+        vscode.l10n.t("Cube: API key cleared."),
+      );
     }),
 
     reg("cube.setApiUrl", async () => {
       const url = await vscode.window.showInputBox({
-        title: "Cube：设置 API 地址",
-        prompt: "Cube OSS 后端地址，例如 https://oss.example.com",
+        title: vscode.l10n.t("Cube: Set API URL"),
+        prompt: vscode.l10n.t(
+          "Cube OSS backend URL, e.g. https://oss.example.com",
+        ),
         value: getApiUrl(),
         ignoreFocusOut: true,
       });
@@ -211,7 +219,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         .getConfiguration("cube-oss")
         .update("apiUrl", url.trim(), vscode.ConfigurationTarget.Global);
       tree.refresh();
-      await vscode.window.showInformationMessage("Cube：已保存 API 地址。");
+      await vscode.window.showInformationMessage(
+        vscode.l10n.t("Cube: API URL saved."),
+      );
     }),
 
     reg("cube.refresh", () => tree.refresh()),
@@ -237,7 +247,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       }
       const { bucket, location } = resolved;
       const uris = await pickLocalFiles(
-        `上传到 ${bucket}${location ? "/" + location : ""}`,
+        vscode.l10n.t(
+          "Upload to {0}",
+          `${bucket}${location ? "/" + location : ""}`,
+        ),
       );
       if (!uris?.length) {
         return;
@@ -254,14 +267,17 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       }
       const { bucket, location: base } = resolved;
       const name = await vscode.window.showInputBox({
-        title: "Cube：新建文件夹",
-        prompt: `在 ${bucket}/${base ? base + "/" : ""} 下新建文件夹（文件夹随上传的文件一起创建）`,
+        title: vscode.l10n.t("Cube: New Folder"),
+        prompt: vscode.l10n.t(
+          "Create a folder under {0} (folders are created with the uploaded files)",
+          `${bucket}/${base ? base + "/" : ""}`,
+        ),
         validateInput: (v) => {
           if (!v.trim()) {
-            return "文件夹名不能为空";
+            return vscode.l10n.t("Folder name cannot be empty");
           }
           if (/[/\\]/.test(v)) {
-            return "文件夹名不能包含 / 或 \\";
+            return vscode.l10n.t("Folder name cannot contain / or \\");
           }
           return undefined;
         },
@@ -271,7 +287,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       }
       const location = base ? `${base}/${name.trim()}` : name.trim();
 
-      const uris = await pickLocalFiles(`上传到新文件夹 ${bucket}/${location}`);
+      const uris = await pickLocalFiles(
+        vscode.l10n.t("Upload to new folder {0}", `${bucket}/${location}`),
+      );
       if (!uris?.length) {
         return;
       }
@@ -291,7 +309,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           const t = targets[0];
           const target = await vscode.window.showSaveDialog({
             defaultUri: defaultDownloadUri(t.meta.name),
-            saveLabel: "Download",
+            saveLabel: vscode.l10n.t("Download"),
           });
           if (!target) {
             return;
@@ -299,7 +317,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           await vscode.window.withProgress(
             {
               location: vscode.ProgressLocation.Notification,
-              title: `Cube：正在下载 ${t.meta.name}`,
+              title: vscode.l10n.t("Cube: Downloading {0}", t.meta.name),
               cancellable: false,
             },
             async () => {
@@ -308,7 +326,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             },
           );
           await vscode.window.showInformationMessage(
-            `Cube：已下载 ${t.meta.name}。`,
+            vscode.l10n.t("Cube: Downloaded {0}.", t.meta.name),
           );
           return;
         }
@@ -317,8 +335,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         const picked = await vscode.window.showOpenDialog({
           canSelectFiles: false,
           canSelectFolders: true,
-          openLabel: "下载",
-          title: `Cube：下载 ${targets.length} 个文件到文件夹`,
+          openLabel: vscode.l10n.t("Download"),
+          title: vscode.l10n.t(
+            "Cube: Download {0} files to a folder",
+            targets.length,
+          ),
         });
         if (!picked?.length) {
           return;
@@ -327,7 +348,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: `Cube：正在下载 ${targets.length} 个文件`,
+            title: vscode.l10n.t(
+              "Cube: Downloading {0} files",
+              targets.length,
+            ),
             cancellable: false,
           },
           async (progress) => {
@@ -344,7 +368,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           },
         );
         await vscode.window.showInformationMessage(
-          `Cube：已下载 ${targets.length} 个文件到 ${folder.path}。`,
+          vscode.l10n.t(
+            "Cube: Downloaded {0} files to {1}.",
+            targets.length,
+            folder.path,
+          ),
         );
       },
     ),
@@ -354,7 +382,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       async (node: CubeNode, nodes?: readonly CubeNode[]) => {
         const targets = selectedFileNodes(node, nodes);
         if (targets.length !== 1) {
-          await vscode.window.showWarningMessage("请选择单个文件进行重命名。");
+          await vscode.window.showWarningMessage(
+            vscode.l10n.t("Select a single file to rename."),
+          );
           return;
         }
         const t = targets[0];
@@ -365,18 +395,18 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           : "";
 
         const newName = await vscode.window.showInputBox({
-          title: "Cube：重命名",
+          title: vscode.l10n.t("Cube: Rename"),
           value: oldName,
-          prompt: "输入新的文件名",
+          prompt: vscode.l10n.t("Enter the new file name"),
           validateInput: (v) => {
             if (!v.trim()) {
-              return "文件名不能为空";
+              return vscode.l10n.t("File name cannot be empty");
             }
             if (/[/\\]/.test(v)) {
-              return "文件名不能包含 / 或 \\";
+              return vscode.l10n.t("File name cannot contain / or \\");
             }
             if (v.trim() === oldName) {
-              return "文件名未改变";
+              return vscode.l10n.t("File name unchanged");
             }
             return undefined;
           },
@@ -391,7 +421,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: `Cube：正在重命名 ${oldName} 为 ${trimmedNewName}`,
+            title: vscode.l10n.t(
+              "Cube: Renaming {0} to {1}",
+              oldName,
+              trimmedNewName,
+            ),
             cancellable: false,
           },
           async () => {
@@ -407,7 +441,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         tree.invalidate(t.bucket, location);
         await closeDeletedTabs([t]);
         await vscode.window.showInformationMessage(
-          `Cube：已重命名 ${oldName} 为 ${trimmedNewName}。`,
+          vscode.l10n.t("Cube: Renamed {0} to {1}.", oldName, trimmedNewName),
         );
       },
     ),
@@ -419,19 +453,23 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         if (!targets.length) {
           return;
         }
+        const deleteLabel = vscode.l10n.t("Delete");
         const confirm = await vscode.window.showWarningMessage(
-          `确定要删除选中的 ${targets.length} 个文件吗？此操作不可撤销。`,
+          vscode.l10n.t(
+            "Delete {0} selected files? This cannot be undone.",
+            targets.length,
+          ),
           { modal: true },
-          "删除",
+          deleteLabel,
         );
-        if (confirm !== "删除") {
+        if (confirm !== deleteLabel) {
           return;
         }
         const invalids = new Set<string>();
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
-            title: `Cube：正在删除 ${targets.length} 个文件`,
+            title: vscode.l10n.t("Cube: Deleting {0} files", targets.length),
             cancellable: false,
           },
           async (progress) => {
@@ -454,7 +492,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         }
         await closeDeletedTabs(targets);
         await vscode.window.showInformationMessage(
-          `Cube：已删除 ${targets.length} 个文件。`,
+          vscode.l10n.t("Cube: Deleted {0} files.", targets.length),
         );
       },
     ),
@@ -475,16 +513,19 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           // The async clipboard API can be blocked (e.g. non-secure context in a
           // web extension). Fall back to a pre-filled input box the user can copy.
           await vscode.window.showInputBox({
-            title: `Cube：复制 ${targets.length} 个文件地址（请手动复制）`,
+            title: vscode.l10n.t(
+              "Cube: Copy {0} file URLs (copy manually)",
+              targets.length,
+            ),
             value: urls,
-            prompt: "按 Ctrl/Cmd+C 复制以下地址",
+            prompt: vscode.l10n.t("Press Ctrl/Cmd+C to copy the URLs below"),
           });
           return;
         }
         await vscode.window.showInformationMessage(
           targets.length > 1
-            ? `Cube：已复制 ${targets.length} 个文件地址。`
-            : "Cube：文件地址已复制到剪贴板。",
+            ? vscode.l10n.t("Cube: Copied {0} file URLs.", targets.length)
+            : vscode.l10n.t("Cube: File URL copied to clipboard."),
         );
       },
     ),
