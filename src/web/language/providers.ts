@@ -78,6 +78,12 @@ function refPrefix(lineText: string): RefPrefix | undefined {
   if (idx === -1) {
     return undefined;
   }
+  // `fileUrl` always emits ".../files/", so a real reference has "/" (or line
+  // start) right before "files/". Otherwise words like "profiles/" or
+  // "my files/" would falsely trigger bucket completion.
+  if (idx > 0 && lineText[idx - 1] !== "/") {
+    return undefined;
+  }
   const rest = lineText.slice(idx + "files/".length);
   if (/[\s"'()<>]/.test(rest)) {
     return undefined;
@@ -180,6 +186,8 @@ export function registerHoverProvider(
       }
       const name = ref.key.split("/").pop() ?? ref.key;
       const md = new vscode.MarkdownString();
+      // Remote http(s) images in hovers are only rendered when trusted.
+      md.isTrusted = true;
       md.appendMarkdown(`**${name}**\n\n`);
       let stat: vscode.FileStat | undefined;
       try {

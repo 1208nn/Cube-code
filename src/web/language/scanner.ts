@@ -25,7 +25,7 @@ function decode(value: string): string {
 /** Default matcher for public file URLs: `<apiUrl>files/<bucket>/<key>`. */
 export function buildDefaultPattern(apiUrl: string): RefMatcher {
   const base = escapeRegExp(apiUrl.trim().replace(/\/+$/, ""));
-  const source = String.raw`${base}/files/(?<bucket>[^/?#"'\\\s]+)/(?<key>[^"'\s)<>]+)`;
+  const source = String.raw`${base}/files/(?<bucket>[^/?#"'\\\s]+)/(?<key>[^"'\s)<>#]+)`;
   return { regex: new RegExp(source, "g"), source };
 }
 
