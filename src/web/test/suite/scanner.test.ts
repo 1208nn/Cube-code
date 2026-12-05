@@ -16,6 +16,15 @@ suite("Cube reference scanner", () => {
     assert.strictEqual(refs[0].key, "a b/img.png");
   });
 
+  test("default pattern stops the key at a query string", () => {
+    const refs = extractRefs(
+      "![x](https://oss.example.com/files/photos/a.png?v=1)",
+      [buildDefaultPattern("https://oss.example.com/")],
+    );
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].key, "a.png");
+  });
+
   test("custom pattern with named groups is supported", () => {
     const matchers = buildMatchers("https://oss.example.com", [
       "myimg://(?<bucket>\\w+)/(?<key>.+?)",

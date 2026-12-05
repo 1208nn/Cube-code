@@ -7,9 +7,10 @@ interface ParsedUri {
   key: string;
 }
 
+// Uri.authority/path are already decoded; decoding again breaks literal '%'.
 const parseUri = (uri: vscode.Uri): ParsedUri => ({
-  bucket: decodeURIComponent(uri.authority),
-  key: decodeURIComponent(uri.path.replace(/^\//, "")),
+  bucket: uri.authority,
+  key: uri.path.replace(/^\//, ""),
 });
 
 function parentLocation(key: string): string {

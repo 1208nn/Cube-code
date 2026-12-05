@@ -402,6 +402,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         );
 
         tree.invalidate(t.bucket, location);
+        fs.invalidate(t.bucket, location);
         await closeDeletedTabs([t]);
         await vscode.window.showInformationMessage(
           vscode.l10n.t("Cube: Renamed {0} to {1}.", oldName, trimmedNewName),
@@ -448,6 +449,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         for (const k of invalids) {
           const sep = k.indexOf("::");
           tree.invalidate(k.slice(0, sep), k.slice(sep + 2));
+          fs.invalidate(k.slice(0, sep), k.slice(sep + 2));
         }
         await closeDeletedTabs(targets);
         await vscode.window.showInformationMessage(

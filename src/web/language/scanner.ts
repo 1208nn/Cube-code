@@ -26,7 +26,7 @@ export function buildDefaultPattern(apiUrl: string): RefMatcher {
   const base = escapeRegExp(apiUrl.trim().replace(/\/+$/, ""));
   return {
     regex: new RegExp(
-      String.raw`${base}/files/(?<bucket>[^/?#"'\\\s]+)/(?<key>[^"'\s)<>#]+)`,
+      String.raw`${base}/files/(?<bucket>[^/?#"'\\\s]+)/(?<key>[^"'\s)<>#?]+)`,
       "g",
     ),
   };

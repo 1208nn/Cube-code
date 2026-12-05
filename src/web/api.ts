@@ -150,9 +150,10 @@ export class CubeClient {
   }
 
   async download(bucket: string, objectKey: string): Promise<Uint8Array> {
+    const url = this.fileUrl(bucket, objectKey);
     let resp: Response;
     try {
-      resp = await fetch(this.fileUrl(bucket, objectKey));
+      resp = await fetch(url);
     } catch (e) {
       throw new Error(
         vscode.l10n.t(
