@@ -25,17 +25,14 @@ export function registerLanguageFeatures(
     if (
       document.uri.scheme === "file" &&
       document.getText().length <= MAX_DOCUMENT_CHARS
-    ) {
+    )
       void validateDocument(collection, document);
-    }
   }
 
   function validateDebounced(document: vscode.TextDocument): void {
     const key = document.uri.toString();
     const timer = pending.get(key);
-    if (timer) {
-      clearTimeout(timer);
-    }
+    if (timer) clearTimeout(timer);
     pending.set(
       key,
       setTimeout(() => {
@@ -57,16 +54,12 @@ export function registerLanguageFeatures(
     ),
     vscode.workspace.onDidSaveTextDocument(validateNow),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
-      if (editor) {
-        validateNow(editor.document);
-      }
+      if (editor) validateNow(editor.document);
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
       const key = doc.uri.toString();
       const timer = pending.get(key);
-      if (timer) {
-        clearTimeout(timer);
-      }
+      if (timer) clearTimeout(timer);
       pending.delete(key);
       collection.delete(doc.uri);
     }),
@@ -76,9 +69,7 @@ export function registerLanguageFeatures(
         e.affectsConfiguration("cube-oss.apiUrl")
       ) {
         const editor = vscode.window.activeTextEditor;
-        if (editor) {
-          validateNow(editor.document);
-        }
+        if (editor) validateNow(editor.document);
       }
     }),
   ];

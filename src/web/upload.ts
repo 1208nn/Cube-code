@@ -53,11 +53,13 @@ export async function uploadFiles(
       for (const uri of uris) {
         const name = uri.path.split("/").pop() ?? "file";
         progress.report({ message: name });
-        const data = await vscode.workspace.fs.readFile(uri);
-        await client.upload(bucket, location, name, data, {
-          convertWebp: convertWebp && regex.test(name),
-          useUuid,
-        });
+        await client.upload(
+          bucket,
+          location,
+          name,
+          await vscode.workspace.fs.readFile(uri),
+          { convertWebp: convertWebp && regex.test(name), useUuid },
+        );
         progress.report({ increment: step });
       }
     },

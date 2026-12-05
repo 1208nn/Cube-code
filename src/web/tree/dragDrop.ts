@@ -36,9 +36,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     token: vscode.CancellationToken,
   ): Promise<void> {
     // Our own drag is not an upload.
-    if (dataTransfer.get(CubeDragDropController.TREE_MIME)) {
-      return;
-    }
+    if (dataTransfer.get(CubeDragDropController.TREE_MIME)) return;
     if (!target) {
       await vscode.window.showWarningMessage(
         vscode.l10n.t(
@@ -52,11 +50,8 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     if (target.kind === "file") {
       const key = nodeKey(target);
       location = key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "";
-    } else if (target.kind === "dir") {
-      location = target.path.replace(/\/$/, "");
-    } else {
-      location = "";
-    }
+    } else if (target.kind === "dir") location = target.path.replace(/\/$/, "");
+    else location = "";
 
     const files: DroppedFile[] = [];
     // Both sources can carry the same items; keep the first copy.
@@ -68,9 +63,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       const text = await uriItem.asString();
       for (const line of text.split(/\r?\n/)) {
         const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith("#")) {
-          continue;
-        }
+        if (!trimmed || trimmed.startsWith("#")) continue;
         const uri = vscode.Uri.parse(trimmed);
         if (uri.scheme === "file" || uri.scheme === "vscode-remote") {
           const name = uri.path.split("/").pop() ?? "file";
@@ -90,9 +83,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       CubeDragDropController.TREE_MIME,
     ]);
     for (const [mime, item] of dataTransfer) {
-      if (skipMimes.has(mime)) {
-        continue;
-      }
+      if (skipMimes.has(mime)) continue;
       const file = item.asFile();
       if (file && !seenNames.has(file.name)) {
         seenNames.add(file.name);
@@ -100,9 +91,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       }
     }
 
-    if (!files.length) {
-      return;
-    }
+    if (!files.length) return;
 
     const { convertWebp, useUuid } = getPrefs();
     const webpRegex = webpConvertibleRegex();
@@ -118,9 +107,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       },
       async (progress) => {
         for (const file of files) {
-          if (token.isCancellationRequested) {
-            break;
-          }
+          if (token.isCancellationRequested) break;
           progress.report({
             message: file.name,
             increment: 100 / files.length,
@@ -151,9 +138,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     dataTransfer: vscode.DataTransfer,
     token: vscode.CancellationToken,
   ): Promise<void> {
-    if (token.isCancellationRequested) {
-      return;
-    }
+    if (token.isCancellationRequested) return;
 
     // Set minimal data first; a rejected handleDrag aborts the drag.
     dataTransfer.set(
@@ -161,9 +146,8 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       new vscode.DataTransferItem(source),
     );
     const uriList = source.map((n) => nodeUri(n).toString()).join("\r\n");
-    if (uriList) {
+    if (uriList)
       dataTransfer.set("text/uri-list", new vscode.DataTransferItem(uriList));
-    }
 
     const DTF = (vscode as any).DataTransferFile as
       | (new (
@@ -172,16 +156,12 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
           uri?: vscode.Uri,
         ) => unknown)
       | undefined;
-    if (!DTF) {
-      return;
-    }
+    if (!DTF) return;
 
     // A single file starts instantly; dirs/buckets need best-effort enumeration.
     const files: unknown[] = [];
     for (const node of source) {
-      if (token.isCancellationRequested) {
-        return;
-      }
+      if (token.isCancellationRequested) return;
       if (node.kind === "file") {
         files.push(
           new DTF(
@@ -203,9 +183,8 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
         // Enumeration failed (e.g. offline): skip this node.
       }
     }
-    if (files.length) {
+    if (files.length)
       dataTransfer.set("files", new vscode.DataTransferItem(files));
-    }
   }
 
   private async collectFiles(
@@ -213,9 +192,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     out: { bucket: string; key: string; name: string }[],
     token: vscode.CancellationToken,
   ): Promise<void> {
-    if (token.isCancellationRequested) {
-      return;
-    }
+    if (token.isCancellationRequested) return;
     if (node.kind === "file") {
       out.push({
         bucket: node.bucket,
@@ -227,9 +204,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     const location = node.kind === "bucket" ? "" : node.path.replace(/\/$/, "");
     const metas = await this.client.listFiles(node.bucket, location);
     for (const meta of metas) {
-      if (token.isCancellationRequested) {
-        return;
-      }
+      if (token.isCancellationRequested) return;
       if (meta.type === "dir") {
         const childPath = location
           ? `${location}/${meta.name}/`

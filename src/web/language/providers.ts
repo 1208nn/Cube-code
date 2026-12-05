@@ -36,9 +36,7 @@ function refAt(
   document: vscode.TextDocument,
   position: vscode.Position,
 ): CubeRef | undefined {
-  if (document.getText().length > MAX_DOCUMENT_CHARS) {
-    return undefined;
-  }
+  if (document.getText().length > MAX_DOCUMENT_CHARS) return undefined;
   const offset = document.offsetAt(position);
   return extractRefs(document.getText(), getMatchers()).find(
     (ref) => ref.index <= offset && offset <= ref.index + ref.length,
@@ -54,21 +52,13 @@ interface RefPrefix {
 // E.g. "...files/photos/a b/im" -> bucket "photos", dir "a b", partial "im".
 function refPrefix(lineText: string): RefPrefix | undefined {
   const idx = lineText.lastIndexOf("files/");
-  if (idx === -1) {
-    return undefined;
-  }
+  if (idx === -1) return undefined;
   // Require "/" or line start before "files/" so "profiles/" doesn't trigger.
-  if (idx > 0 && lineText[idx - 1] !== "/") {
-    return undefined;
-  }
+  if (idx > 0 && lineText[idx - 1] !== "/") return undefined;
   const rest = lineText.slice(idx + "files/".length);
-  if (/[\s"'()<>]/.test(rest)) {
-    return undefined;
-  }
+  if (/[\s"'()<>]/.test(rest)) return undefined;
   const slash = rest.indexOf("/");
-  if (slash === -1) {
-    return { bucket: "", dir: "", partial: rest };
-  }
+  if (slash === -1) return { bucket: "", dir: "", partial: rest };
   const remainder = rest.slice(slash + 1);
   const lastSlash = remainder.lastIndexOf("/");
   return {
@@ -93,9 +83,7 @@ export function registerCompletionProvider(
         const parsed = refPrefix(
           document.getText(new vscode.Range(lineStart, position)),
         );
-        if (!parsed) {
-          return undefined;
-        }
+        if (!parsed) return undefined;
         try {
           const results = parsed.bucket
             ? (
@@ -145,9 +133,7 @@ export function registerDocumentLinkProvider(
 ): vscode.Disposable {
   return vscode.languages.registerDocumentLinkProvider(selector, {
     provideDocumentLinks(document) {
-      if (document.getText().length > MAX_DOCUMENT_CHARS) {
-        return undefined;
-      }
+      if (document.getText().length > MAX_DOCUMENT_CHARS) return undefined;
       return extractRefs(document.getText(), getMatchers()).map(
         (ref) =>
           new vscode.DocumentLink(
@@ -168,9 +154,7 @@ export function registerDefinitionProvider(
   return vscode.languages.registerDefinitionProvider(selector, {
     provideDefinition(document, position) {
       const ref = refAt(document, position);
-      if (!ref) {
-        return undefined;
-      }
+      if (!ref) return undefined;
       return new vscode.Location(
         cubeUri(ref.bucket, ref.key),
         new vscode.Position(0, 0),
@@ -186,12 +170,9 @@ export function registerHoverProvider(
   return vscode.languages.registerHoverProvider(selector, {
     async provideHover(document, position) {
       const ref = refAt(document, position);
-      if (!ref) {
-        return undefined;
-      }
-      const name = ref.key.split("/").pop() ?? ref.key;
+      if (!ref) return undefined;
       const md = new vscode.MarkdownString();
-      md.appendMarkdown(`**${name}**\n\n`);
+      md.appendMarkdown(`**${ref.key.split("/").pop() ?? ref.key}**\n\n`);
       let stat: vscode.FileStat | undefined;
       try {
         stat = await vscode.workspace.fs.stat(cubeUri(ref.bucket, ref.key));
@@ -205,9 +186,7 @@ export function registerHoverProvider(
       } catch {
         url = undefined;
       }
-      if (url) {
-        md.appendMarkdown(`[${url}](${url})\n\n`);
-      }
+      if (url) md.appendMarkdown(`[${url}](${url})\n\n`);
       if (stat?.size) {
         md.appendMarkdown(
           `${vscode.l10n.t("Size: {0}", formatSize(stat.size))}\n\n`,

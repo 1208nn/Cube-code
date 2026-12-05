@@ -23,17 +23,13 @@ function runSafely(fn: CommandFn): CommandFn {
           vscode.l10n.t("Cube: Invalid or missing API key."),
           vscode.l10n.t("Set API Key"),
         );
-        if (pick) {
-          await vscode.commands.executeCommand("cube.setApiKey");
-        }
+        if (pick) await vscode.commands.executeCommand("cube.setApiKey");
       } else if (e instanceof ConfigError) {
         const pick = await vscode.window.showErrorMessage(
           vscode.l10n.t("Cube: {0}", e.message),
           vscode.l10n.t("Set API URL"),
         );
-        if (pick) {
-          await vscode.commands.executeCommand("cube.setApiUrl");
-        }
+        if (pick) await vscode.commands.executeCommand("cube.setApiUrl");
       } else if (e instanceof ApiError) {
         await vscode.window.showErrorMessage(
           vscode.l10n.t("Cube: {0}", e.message),
@@ -91,26 +87,25 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     nodes?: readonly CubeNode[],
   ): Extract<CubeNode, { kind: "file" }>[] => {
     const fromArgs = selectedFiles(node, nodes);
-    if (fromArgs.length) {
-      return fromArgs;
-    }
-    const sel = currentSelection.length ? currentSelection : treeView.selection;
-    return selectedFiles(undefined, sel);
+    if (fromArgs.length) return fromArgs;
+    return selectedFiles(
+      undefined,
+      currentSelection.length ? currentSelection : treeView.selection,
+    );
   };
 
   const closeDeletedTabs = async (
     targets: readonly CubeNode[],
   ): Promise<void> => {
     for (const t of targets) {
-      const uri = nodeUri(t).toString();
       const tabs = vscode.window.tabGroups.all
         .flatMap((g) => g.tabs)
         .filter(
-          (tab) => (tab.input as { uri?: vscode.Uri })?.uri?.toString() === uri,
+          (tab) =>
+            (tab.input as { uri?: vscode.Uri })?.uri?.toString() ===
+            nodeUri(t).toString(),
         );
-      if (tabs.length) {
-        await vscode.window.tabGroups.close(tabs);
-      }
+      if (tabs.length) await vscode.window.tabGroups.close(tabs);
     }
   };
 
@@ -119,9 +114,8 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       if (
         e.affectsConfiguration("cube-oss.convertWebp") ||
         e.affectsConfiguration("cube-oss.useUuid")
-      ) {
+      )
         syncToggleContextKeys();
-      }
     }),
   );
 
@@ -142,9 +136,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       };
     }
     const bucket = await pickBucket();
-    if (!bucket) {
-      return undefined;
-    }
+    if (!bucket) return undefined;
     return { bucket, location: "" };
   };
 
@@ -177,9 +169,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         password: true,
         ignoreFocusOut: true,
       });
-      if (key === undefined) {
-        return;
-      }
+      if (key === undefined) return;
       await setApiKey(context, key.trim());
       tree.refresh();
       await vscode.window.showInformationMessage(
@@ -204,9 +194,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         value: getApiUrl(),
         ignoreFocusOut: true,
       });
-      if (url === undefined) {
-        return;
-      }
+      if (url === undefined) return;
       await vscode.workspace
         .getConfiguration("cube-oss")
         .update("apiUrl", url.trim(), vscode.ConfigurationTarget.Global);
@@ -237,9 +225,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     // #region Upload
     reg("cube.uploadFile", async (node?: CubeNode) => {
       const resolved = await resolveBucketLocation(node);
-      if (!resolved) {
-        return;
-      }
+      if (!resolved) return;
       const { bucket, location } = resolved;
       const uris = await pickLocalFiles(
         vscode.l10n.t(
@@ -247,18 +233,14 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           `${bucket}${location ? "/" + location : ""}`,
         ),
       );
-      if (!uris?.length) {
-        return;
-      }
+      if (!uris?.length) return;
       await uploadFilesLocal(bucket, location, uris);
     }),
 
     // Backend has no mkdir; the folder is created by uploading into its path.
     reg("cube.newFolder", async (node?: CubeNode) => {
       const resolved = await resolveBucketLocation(node);
-      if (!resolved) {
-        return;
-      }
+      if (!resolved) return;
       const { bucket, location: base } = resolved;
       const name = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: New Folder"),
@@ -267,26 +249,19 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           `${bucket}/${base ? base + "/" : ""}`,
         ),
         validateInput: (v) => {
-          if (!v.trim()) {
-            return vscode.l10n.t("Folder name cannot be empty");
-          }
-          if (/[/\\]/.test(v)) {
+          if (!v.trim()) return vscode.l10n.t("Folder name cannot be empty");
+          if (/[/\\]/.test(v))
             return vscode.l10n.t("Folder name cannot contain / or \\");
-          }
           return undefined;
         },
       });
-      if (name === undefined) {
-        return;
-      }
+      if (name === undefined) return;
       const location = base ? `${base}/${name.trim()}` : name.trim();
 
       const uris = await pickLocalFiles(
         vscode.l10n.t("Upload to new folder {0}", `${bucket}/${location}`),
       );
-      if (!uris?.length) {
-        return;
-      }
+      if (!uris?.length) return;
       await uploadFilesLocal(bucket, location, uris);
     }),
 
@@ -297,9 +272,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       "cube.downloadFile",
       async (node: CubeNode, nodes?: readonly CubeNode[]) => {
         const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) {
-          return;
-        }
+        if (!targets.length) return;
 
         if (targets.length === 1) {
           const t = targets[0];
@@ -307,9 +280,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             defaultUri: defaultDownloadUri(t.meta.name),
             saveLabel: vscode.l10n.t("Download"),
           });
-          if (!target) {
-            return;
-          }
+          if (!target) return;
           await vscode.window.withProgress(
             {
               location: vscode.ProgressLocation.Notification,
@@ -317,8 +288,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
               cancellable: false,
             },
             async () => {
-              const data = await client.download(t.bucket, nodeKey(t));
-              await vscode.workspace.fs.writeFile(target, data);
+              await vscode.workspace.fs.writeFile(
+                target,
+                await client.download(t.bucket, nodeKey(t)),
+              );
             },
           );
           await vscode.window.showInformationMessage(
@@ -336,9 +309,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             targets.length,
           ),
         });
-        if (!picked?.length) {
-          return;
-        }
+        if (!picked?.length) return;
         const folder = picked[0];
         await vscode.window.withProgress(
           {
@@ -350,10 +321,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             const step = 100 / targets.length;
             for (const t of targets) {
               progress.report({ message: t.meta.name });
-              const data = await client.download(t.bucket, nodeKey(t));
               await vscode.workspace.fs.writeFile(
                 vscode.Uri.joinPath(folder, t.meta.name),
-                data,
+                await client.download(t.bucket, nodeKey(t)),
               );
               progress.report({ increment: step });
             }
@@ -391,22 +361,16 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           value: oldName,
           prompt: vscode.l10n.t("Enter the new file name"),
           validateInput: (v) => {
-            if (!v.trim()) {
-              return vscode.l10n.t("File name cannot be empty");
-            }
-            if (/[/\\]/.test(v)) {
+            if (!v.trim()) return vscode.l10n.t("File name cannot be empty");
+            if (/[/\\]/.test(v))
               return vscode.l10n.t("File name cannot contain / or \\");
-            }
-            if (v.trim() === oldName) {
+            if (v.trim() === oldName)
               return vscode.l10n.t("File name unchanged");
-            }
             return undefined;
           },
         });
 
-        if (!newName) {
-          return;
-        }
+        if (!newName) return;
 
         const trimmedNewName = newName.trim();
 
@@ -421,11 +385,13 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             cancellable: false,
           },
           async () => {
-            const data = await client.download(t.bucket, oldKey);
-            await client.upload(t.bucket, location, trimmedNewName, data, {
-              convertWebp: false,
-              useUuid: false,
-            });
+            await client.upload(
+              t.bucket,
+              location,
+              trimmedNewName,
+              await client.download(t.bucket, oldKey),
+              { convertWebp: false, useUuid: false },
+            );
             await client.delete(t.bucket, oldKey);
           },
         );
@@ -442,9 +408,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       "cube.deleteFile",
       async (node: CubeNode, nodes?: readonly CubeNode[]) => {
         const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) {
-          return;
-        }
+        if (!targets.length) return;
         const deleteLabel = vscode.l10n.t("Delete");
         const confirm = await vscode.window.showWarningMessage(
           vscode.l10n.t(
@@ -454,9 +418,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           { modal: true },
           deleteLabel,
         );
-        if (confirm !== deleteLabel) {
-          return;
-        }
+        if (confirm !== deleteLabel) return;
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
@@ -488,9 +450,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       "cube.copyFileUrl",
       async (node: CubeNode, nodes?: readonly CubeNode[]) => {
         const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) {
-          return;
-        }
+        if (!targets.length) return;
         const urls = targets
           .map((t) => client.fileUrl(t.bucket, nodeKey(t)))
           .join("\n");
@@ -517,9 +477,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     ),
 
     reg("cube.openFile", async (node: CubeNode) => {
-      if (node?.kind !== "file") {
-        return;
-      }
+      if (node?.kind !== "file") return;
       // Keep focus in the tree so a fast open doesn't break Ctrl/Shift multi-select.
       await vscode.commands.executeCommand("vscode.open", nodeUri(node), {
         preserveFocus: true,
@@ -527,9 +485,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }),
 
     reg("cube.previewImage", async (node: CubeNode) => {
-      if (node?.kind !== "file") {
-        return;
-      }
+      if (node?.kind !== "file") return;
       const panel = vscode.window.createWebviewPanel(
         "cubeImagePreview",
         node.meta.name,
@@ -563,12 +519,8 @@ function defaultDownloadUri(name: string): vscode.Uri {
     .getConfiguration("cube-oss")
     .get<string>("downloadDirectory", "")
     .trim();
-  if (dir) {
-    return vscode.Uri.file(`${dir.replace(/[\\/]+$/, "")}/${name}`);
-  }
+  if (dir) return vscode.Uri.file(`${dir.replace(/[\\/]+$/, "")}/${name}`);
   const folder = vscode.workspace.workspaceFolders?.[0];
-  if (folder) {
-    return vscode.Uri.joinPath(folder.uri, name);
-  }
+  if (folder) return vscode.Uri.joinPath(folder.uri, name);
   return vscode.Uri.file(name);
 }

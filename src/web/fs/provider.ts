@@ -59,9 +59,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   register(): vscode.Disposable {
     // Closing the editor discards an unconfirmed draft.
     return vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (doc.uri.scheme === "cube") {
-        this.cancelPending(doc.uri);
-      }
+      if (doc.uri.scheme === "cube") this.cancelPending(doc.uri);
     });
   }
 
@@ -101,15 +99,12 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   // #region Read
   async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
     const { bucket, key } = parseUri(uri);
-    if (!bucket) {
-      return DIR_STAT;
-    }
+    if (!bucket) return DIR_STAT;
     if (!key || key.endsWith("/")) {
       if (!key) {
         const buckets = await this.client.listBuckets();
-        if (!buckets.includes(bucket)) {
+        if (!buckets.includes(bucket))
           throw vscode.FileSystemError.FileNotFound(uri);
-        }
         return DIR_STAT;
       }
       await this.listFilesCached(bucket, key.replace(/\/$/, ""));
@@ -124,12 +119,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       this.dirCache.delete(`${bucket}::${location}`);
       meta = findMeta(await this.listFilesCached(bucket, location));
     }
-    if (!meta) {
-      throw vscode.FileSystemError.FileNotFound(uri);
-    }
-    if (meta.type === "dir") {
-      return DIR_STAT;
-    }
+    if (!meta) throw vscode.FileSystemError.FileNotFound(uri);
+    if (meta.type === "dir") return DIR_STAT;
     return {
       type: vscode.FileType.File,
       ctime: 0,
@@ -149,9 +140,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   async readFile(uri: vscode.Uri): Promise<Uint8Array> {
     const { bucket, key } = parseUri(uri);
-    if (!key || key.endsWith("/")) {
+    if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    }
     return this.client.download(bucket, key);
   }
 
@@ -164,9 +154,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     _options: { create: boolean; overwrite: boolean },
   ): Promise<void> {
     const { key } = parseUri(uri);
-    if (!key || key.endsWith("/")) {
+    if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    }
     const pendingKey = uri.toString();
     this.pendingWrites.set(pendingKey, { uri, content });
     void this.flushPending(pendingKey);
@@ -174,18 +163,14 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   private async flushPending(pendingKey: string): Promise<void> {
     const entry = this.pendingWrites.get(pendingKey);
-    if (!entry) {
-      return;
-    }
+    if (!entry) return;
     const { bucket, key: objKey } = parseUri(entry.uri);
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
     // Re-read the map so a save during the modal isn't lost.
     const uploadLatest = () => {
       const latest = this.pendingWrites.get(pendingKey);
-      if (!latest) {
-        return Promise.resolve();
-      }
+      if (!latest) return Promise.resolve();
       return this.client.upload(bucket, location, fileName, latest.content, {
         convertWebp: false,
         useUuid: false,
@@ -205,9 +190,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           overwriteLabel,
           vscode.l10n.t("Cancel"),
         );
-        if (!this.pendingWrites.has(pendingKey)) {
-          return;
-        }
+        if (!this.pendingWrites.has(pendingKey)) return;
         if (choice === overwriteLabel) {
           await this.client.delete(bucket, objKey);
           await uploadLatest();
@@ -219,9 +202,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           );
           return;
         }
-      } else {
-        throw e;
-      }
+      } else throw e;
     }
     // An in-progress upload completes even if the editor closes; closing only
     // cancels an unconfirmed overwrite prompt (handled above).
