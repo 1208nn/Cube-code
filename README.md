@@ -59,7 +59,7 @@ Manage your Cube OSS in your code.
 要求 Node.js 与 pnpm。
 
 ```bash
-pn in
+pn i
 pn compile-web      # 类型检查 + lint + esbuild 打包
 pn watch-web        # 开发模式监听
 pn test                 # 浏览器端测试（Chromium）
