@@ -38,7 +38,7 @@ function refAt(
   if (document.getText().length > MAX_DOCUMENT_CHARS) return undefined;
   const offset = document.offsetAt(position);
   return extractRefs(document.getText(), getMatchers()).find(
-    (ref) => ref.index <= offset && offset <= ref.index + ref.length,
+    (ref) => ref.index <= offset && offset < ref.index + ref.length,
   );
 }
 

@@ -49,6 +49,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     string,
     { uri: vscode.Uri; content: Uint8Array }
   >();
+  private readonly flushing = new Set<string>();
 
   constructor(
     private readonly client: CubeClient,
@@ -161,14 +162,18 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       throw vscode.FileSystemError.FileIsADirectory(uri);
     const pendingKey = uri.toString();
     this.pendingWrites.set(pendingKey, { uri, content });
-    void this.flushPending(pendingKey).catch((e: unknown) => {
-      void vscode.window.showErrorMessage(
-        vscode.l10n.t(
-          "Cube: {0} Changes are still staged; edit and save again to retry.",
-          e instanceof Error ? e.message : String(e),
-        ),
-      );
-    });
+    if (this.flushing.has(pendingKey)) return;
+    this.flushing.add(pendingKey);
+    void this.flushPending(pendingKey)
+      .catch((e: unknown) => {
+        void vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Cube: {0} Changes are still staged; edit and save again to retry.",
+            e instanceof Error ? e.message : String(e),
+          ),
+        );
+      })
+      .finally(() => this.flushing.delete(pendingKey));
   }
 
   private async flushPending(pendingKey: string): Promise<void> {
@@ -177,19 +182,18 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { bucket, key: objKey } = parseUri(entry.uri);
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
-    // Re-read the map so a save during the modal isn't lost.
-    const uploadLatest = () => {
+
+    while (true) {
       const latest = this.pendingWrites.get(pendingKey);
-      if (!latest) return Promise.resolve();
-      return this.client.upload(bucket, location, fileName, latest.content, {
-        convertWebp: false,
-        useUuid: false,
-      });
-    };
-    try {
-      await uploadLatest();
-    } catch (e) {
-      if (e instanceof ApiError && /已存在|exists/i.test(e.message)) {
+      if (!latest) return;
+      try {
+        await this.client.upload(bucket, location, fileName, latest.content, {
+          convertWebp: false,
+          useUuid: false,
+        });
+      } catch (e) {
+        if (!(e instanceof ApiError && /已存在|exists/i.test(e.message)))
+          throw e;
         const overwriteLabel = vscode.l10n.t("Force Overwrite");
         const choice = await vscode.window.showInformationMessage(
           vscode.l10n.t(
@@ -201,10 +205,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           vscode.l10n.t("Cancel"),
         );
         if (!this.pendingWrites.has(pendingKey)) return;
-        if (choice === overwriteLabel) {
-          await this.client.delete(bucket, objKey);
-          await uploadLatest();
-        } else {
+        if (choice !== overwriteLabel) {
           await vscode.window.showInformationMessage(
             vscode.l10n.t(
               "Cube: Overwrite cancelled; changes are still staged.",
@@ -212,8 +213,14 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           );
           return;
         }
-      } else throw e;
+        await this.client.delete(bucket, objKey);
+        continue;
+      }
+      // A save during the upload replaced the draft; re-upload the latest.
+      if (this.pendingWrites.get(pendingKey) !== latest) continue;
+      break;
     }
+
     // An in-progress upload completes even if the editor closes; closing only
     // cancels an unconfirmed overwrite prompt (handled above).
     this.pendingWrites.delete(pendingKey);
@@ -221,7 +228,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this._onDidChangeFile.fire([
       { type: vscode.FileChangeType.Changed, uri: entry.uri },
     ]);
-    await vscode.window.showInformationMessage(
+    void vscode.window.showInformationMessage(
       vscode.l10n.t("Cube: Saved to OSS."),
     );
   }

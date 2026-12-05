@@ -38,35 +38,38 @@ export async function uploadFiles(
   uris: vscode.Uri[],
   onInvalidate?: (bucket: string, location: string) => void,
 ): Promise<void> {
-  await vscode.window.withProgress(
-    {
-      location: vscode.ProgressLocation.Notification,
-      title: vscode.l10n.t(
-        "Cube: Uploading to {0}",
-        `${bucket}${location ? "/" + location : ""}`,
-      ),
-      cancellable: false,
-    },
-    async (progress) => {
-      const step = 100 / uris.length;
-      const { convertWebp, useUuid } = getPrefs();
-      const regex = webpConvertibleRegex();
-      for (const uri of uris) {
-        const name = uri.path.split("/").pop() ?? "file";
-        progress.report({ message: name });
-        await client.upload(
-          bucket,
-          location,
-          name,
-          await vscode.workspace.fs.readFile(uri),
-          { convertWebp: convertWebp && regex.test(name), useUuid },
-        );
-        progress.report({ increment: step });
-      }
-    },
-  );
-  tree.invalidate(bucket, location);
-  onInvalidate?.(bucket, location);
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: vscode.l10n.t(
+          "Cube: Uploading to {0}",
+          `${bucket}${location ? "/" + location : ""}`,
+        ),
+        cancellable: false,
+      },
+      async (progress) => {
+        const step = 100 / uris.length;
+        const { convertWebp, useUuid } = getPrefs();
+        const regex = webpConvertibleRegex();
+        for (const uri of uris) {
+          const name = uri.path.split("/").pop() ?? "file";
+          progress.report({ message: name });
+          await client.upload(
+            bucket,
+            location,
+            name,
+            await vscode.workspace.fs.readFile(uri),
+            { convertWebp: convertWebp && regex.test(name), useUuid },
+          );
+          progress.report({ increment: step });
+        }
+      },
+    );
+  } finally {
+    tree.invalidate(bucket, location);
+    onInvalidate?.(bucket, location);
+  }
   await vscode.window.showInformationMessage(
     vscode.l10n.t(
       "Cube: Uploaded {0} files to {1}.",

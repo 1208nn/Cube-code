@@ -12,9 +12,13 @@ export function nodeKey(node: CubeNode): string {
   return node.path;
 }
 
-export function nodeUri(node: CubeNode): vscode.Uri {
+export const nodeUriString = (node: CubeNode): string => {
   const key = nodeKey(node).split("/").map(encodeURIComponent).join("/");
-  return vscode.Uri.parse(`cube://${encodeURIComponent(node.bucket)}/${key}`);
+  return `cube://${encodeURIComponent(node.bucket)}/${key}`;
+};
+
+export function nodeUri(node: CubeNode): vscode.Uri {
+  return vscode.Uri.parse(nodeUriString(node));
 }
 
 export function formatSize(bytes: number): string {

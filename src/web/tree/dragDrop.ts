@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { CubeClient } from "../api";
 import { CubeFileSystemProvider } from "../fs/provider";
 import { getPrefs, webpConvertibleRegex } from "../upload";
-import { CubeNode, nodeKey, nodeUri } from "./types";
+import { CubeNode, nodeKey, nodeUriString } from "./types";
 import { CubeTreeProvider } from "./provider";
 
 /** A file item to be uploaded via drag-and-drop. */
@@ -98,6 +98,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     const { convertWebp, useUuid } = getPrefs();
     const webpRegex = webpConvertibleRegex();
 
+    let uploaded = 0;
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
@@ -119,15 +120,17 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
             convertWebp: convertWebp && webpRegex.test(file.name),
             useUuid,
           });
+          uploaded++;
         }
       },
     );
+    if (!uploaded) return;
     this.tree.invalidate(bucket, location);
     this.fs.invalidate(bucket, location);
     await vscode.window.showInformationMessage(
       vscode.l10n.t(
         "Cube: Uploaded {0} files to {1}.",
-        files.length,
+        uploaded,
         `${bucket}${location ? "/" + location : ""}`,
       ),
     );
@@ -148,7 +151,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       CubeDragDropController.TREE_MIME,
       new vscode.DataTransferItem(source),
     );
-    const uriList = source.map((n) => nodeUri(n).toString()).join("\r\n");
+    const uriList = source.map(nodeUriString).join("\r\n");
     if (uriList)
       dataTransfer.set("text/uri-list", new vscode.DataTransferItem(uriList));
 
