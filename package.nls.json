@@ -1,5 +1,5 @@
 {
-  "displayName": "Cube OSS Storage",
+  "displayName": "Jinghong Cube OSS",
   "description": "Manage your Cube OSS in your code.",
   "config.apiUrl": "Cube OSS backend URL.",
   "config.downloadDirectory": "Default download directory.",
