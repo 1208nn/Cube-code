@@ -1,3 +1,5 @@
+import { escapeRegExp } from "../util";
+
 /** A reference found in text; `index`/`length` are the span in the source text. */
 export interface CubeRef {
   bucket: string;
@@ -9,9 +11,6 @@ export interface CubeRef {
 export interface RefMatcher {
   regex: RegExp;
 }
-
-export const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function decode(value: string): string {
   try {

@@ -156,7 +156,12 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       throw vscode.FileSystemError.FileIsADirectory(uri);
     const pendingKey = uri.toString();
     this.pendingWrites.set(pendingKey, { uri, content });
-    void this.flushPending(pendingKey);
+    void this.flushPending(pendingKey).catch((e: unknown) => {
+      this.pendingWrites.delete(pendingKey);
+      void vscode.window.showErrorMessage(
+        vscode.l10n.t("Cube: {0}", e instanceof Error ? e.message : String(e)),
+      );
+    });
   }
 
   private async flushPending(pendingKey: string): Promise<void> {

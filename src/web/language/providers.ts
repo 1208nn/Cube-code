@@ -168,7 +168,9 @@ export const registerHoverProvider = (
       const ref = refAt(document, position);
       if (!ref) return undefined;
       const md = new vscode.MarkdownString();
-      md.appendMarkdown(`**${ref.key.split("/").pop() ?? ref.key}**\n\n`);
+      md.appendMarkdown("**");
+      md.appendText(ref.key.split("/").pop() ?? ref.key);
+      md.appendMarkdown("**\n\n");
       let stat: vscode.FileStat | undefined;
       try {
         stat = await vscode.workspace.fs.stat(cubeUri(ref.bucket, ref.key));

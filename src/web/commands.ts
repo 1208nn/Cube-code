@@ -429,16 +429,12 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             const step = 100 / targets.length;
             for (const t of targets) {
               progress.report({ message: t.meta.name });
-              const key = nodeKey(t);
-              await client.delete(t.bucket, key);
-              tree.invalidate(
-                t.bucket,
-                key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "",
-              );
+              await client.delete(t.bucket, nodeKey(t));
               progress.report({ increment: step });
             }
           },
         );
+        tree.refresh();
         await closeDeletedTabs(targets);
         await vscode.window.showInformationMessage(
           vscode.l10n.t("Cube: Deleted {0} files.", targets.length),

@@ -72,19 +72,30 @@ export class CubeClient {
       );
     }
     if (resp.status === 401 || resp.status === 403) throw new AuthError();
-    const wrap = (await resp.json()) as CommonRespWrap<T>;
-    if (wrap.code !== OK_CODE) {
+    const text = await resp.text();
+    let wrap: CommonRespWrap<T> | undefined;
+    if (text) {
+      try {
+        wrap = JSON.parse(text) as CommonRespWrap<T>;
+      } catch {
+        throw new ApiError(
+          vscode.l10n.t("Request failed (code {0})", resp.status),
+          resp.status,
+        );
+      }
+    }
+    if (wrap && wrap.code !== OK_CODE) {
       throw new ApiError(
         wrap.msg || vscode.l10n.t("Request failed (code {0})", wrap.code),
         wrap.code,
       );
     }
-    return wrap.data;
+    return wrap?.data as T;
   }
 
   async listBuckets(): Promise<string[]> {
     const data = await this.request<{ bucket_list: string[] }>("api/buckets");
-    return data.bucket_list ?? [];
+    return data?.bucket_list ?? [];
   }
 
   async listFiles(bucket: string, location: string): Promise<FileMeta[]> {
@@ -92,7 +103,7 @@ export class CubeClient {
     const data = await this.request<{ file_list: FileMeta[] }>(
       `api/files?${params}`,
     );
-    return data.file_list ?? [];
+    return data?.file_list ?? [];
   }
 
   async upload(

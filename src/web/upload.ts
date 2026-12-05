@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { CubeClient } from "./api";
-import { escapeRegExp } from "./language/scanner";
+import { escapeRegExp } from "./util";
 import { CubeTreeProvider } from "./tree";
 
 export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
