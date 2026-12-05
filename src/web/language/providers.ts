@@ -3,18 +3,6 @@ import { AuthError, ConfigError, CubeClient } from "../api";
 import { formatSize } from "../tree/types";
 import { buildMatchers, CubeRef, extractRefs } from "./scanner";
 
-const IMAGE_EXTENSIONS = new Set([
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "webp",
-  "bmp",
-  "svg",
-  "ico",
-  "tiff",
-]);
-
 export const DEFAULT_LANGUAGES = [
   "markdown",
   "html",
@@ -55,12 +43,6 @@ function getMatchers() {
     config.get("apiUrl", ""),
     config.get("references.patterns", []),
   );
-}
-
-/** Image extension lookup on the key's last path segment. */
-function isImage(ref: CubeRef): boolean {
-  const ext = ref.key.split(".").pop()?.toLowerCase() ?? "";
-  return IMAGE_EXTENSIONS.has(ext);
 }
 
 /**
@@ -205,8 +187,6 @@ export function registerHoverProvider(
       }
       const name = ref.key.split("/").pop() ?? ref.key;
       const md = new vscode.MarkdownString();
-      // Remote http(s) images in hovers are only rendered when trusted.
-      md.isTrusted = true;
       md.appendMarkdown(`**${name}**\n\n`);
       let stat: vscode.FileStat | undefined;
       try {
@@ -214,21 +194,16 @@ export function registerHoverProvider(
       } catch {
         stat = undefined;
       }
+      // fileUrl only throws ConfigError on an empty apiUrl; degrade to
+      // name-only hover in that case.
       let url: string | undefined;
       try {
-        url =
-          stat && isImage(ref)
-            ? deps.client.thumbnailUrl(ref.bucket, ref.key)
-            : deps.client.fileUrl(ref.bucket, ref.key);
+        url = deps.client.fileUrl(ref.bucket, ref.key);
       } catch {
         url = undefined;
       }
       if (url) {
-        md.appendMarkdown(
-          stat && isImage(ref)
-            ? `![${name}](${url}|width=200)\n\n`
-            : `[${url}](${url})\n\n`,
-        );
+        md.appendMarkdown(`[${url}](${url})\n\n`);
       }
       if (stat?.size) {
         md.appendMarkdown(
