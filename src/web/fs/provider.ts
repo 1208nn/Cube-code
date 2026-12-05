@@ -233,11 +233,11 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     _options: { recursive: boolean },
   ): Promise<void> {
     const { bucket, key } = parseUri(uri);
-    if (!key || key.endsWith("/")) {
+    if (!key || key.endsWith("/")) 
       throw vscode.FileSystemError.NoPermissions(
         vscode.l10n.t("Deleting folders is not supported by Cube OSS"),
       );
-    }
+    
     await this.client.delete(bucket, key);
     this.touch(bucket, parentLocation(key));
     this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Deleted, uri }]);

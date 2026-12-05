@@ -177,11 +177,11 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       try {
         const collected: { bucket: string; key: string; name: string }[] = [];
         await this.collectFiles(node, collected, token);
-        for (const f of collected) {
+        for (const f of collected) 
           files.push(
             new DTF(() => this.client.download(f.bucket, f.key), f.name),
           );
-        }
+        
       } catch {
         // Enumeration failed (e.g. offline): skip this node.
       }
