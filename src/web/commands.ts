@@ -32,18 +32,18 @@ const runSafely =
           vscode.l10n.t("Set API URL"),
         );
         if (pick) await vscode.commands.executeCommand("cube.setApiUrl");
-      } else if (e instanceof ApiError) 
+      } else if (e instanceof ApiError)
         await vscode.window.showErrorMessage(
           vscode.l10n.t("Cube: {0}", e.message),
         );
-       else 
+      else
         await vscode.window.showErrorMessage(
           vscode.l10n.t(
             "Cube: {0}",
             e instanceof Error ? e.message : String(e),
           ),
         );
-      
+
       return undefined;
     }
   };
@@ -131,12 +131,12 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const resolveBucketLocation = async (
     node: CubeNode | undefined,
   ): Promise<{ bucket: string; location: string } | undefined> => {
-    if (node && (node.kind === "bucket" || node.kind === "dir")) 
+    if (node && (node.kind === "bucket" || node.kind === "dir"))
       return {
         bucket: node.bucket,
         location: node.kind === "dir" ? node.path.replace(/\/$/, "") : "",
       };
-    
+
     const bucket = await pickBucket();
     if (!bucket) return undefined;
     return { bucket, location: "" };

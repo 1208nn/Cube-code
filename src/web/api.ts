@@ -74,7 +74,7 @@ export class CubeClient {
     if (resp.status === 401 || resp.status === 403) throw new AuthError();
     const text = await resp.text();
     let wrap: CommonRespWrap<T> | undefined;
-    if (text) 
+    if (text)
       try {
         wrap = JSON.parse(text) as CommonRespWrap<T>;
       } catch {
@@ -83,19 +83,19 @@ export class CubeClient {
           resp.status,
         );
       }
-    
-    if (wrap && wrap.code !== OK_CODE) 
+
+    if (wrap && wrap.code !== OK_CODE)
       throw new ApiError(
         wrap.msg || vscode.l10n.t("Request failed (code {0})", wrap.code),
         wrap.code,
       );
-    
-    if (!resp.ok) 
+
+    if (!resp.ok)
       throw new ApiError(
         vscode.l10n.t("Request failed (code {0})", resp.status),
         resp.status,
       );
-    
+
     return wrap?.data as T;
   }
 
@@ -161,12 +161,12 @@ export class CubeClient {
         ),
       );
     }
-    if (!resp.ok) 
+    if (!resp.ok)
       throw new ApiError(
         vscode.l10n.t("Download failed (HTTP {0})", resp.status),
         resp.status,
       );
-    
+
     return new Uint8Array(await resp.arrayBuffer());
   }
 }

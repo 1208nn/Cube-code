@@ -185,16 +185,16 @@ export const registerHoverProvider = (
         url = undefined;
       }
       if (url) md.appendMarkdown(`[${url}](${url})\n\n`);
-      if (stat?.size) 
+      if (stat?.size)
         md.appendMarkdown(
           `${vscode.l10n.t("Size: {0}", formatSize(stat.size))}\n\n`,
         );
-      
-      if (stat?.mtime) 
+
+      if (stat?.mtime)
         md.appendMarkdown(
           vscode.l10n.t("Modified: {0}", new Date(stat.mtime).toLocaleString()),
         );
-      
+
       return { contents: [md] };
     },
   });

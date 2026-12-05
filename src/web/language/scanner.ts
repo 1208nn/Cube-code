@@ -40,13 +40,13 @@ export function buildMatchers(
 ): RefMatcher[] {
   // Without apiUrl the unanchored "files/..." pattern would hijack unrelated links.
   const matchers = apiUrl.trim() ? [buildDefaultPattern(apiUrl)] : [];
-  for (const pattern of patterns) 
+  for (const pattern of patterns)
     try {
       matchers.push({ regex: new RegExp(pattern, "g") });
     } catch {
       // Invalid user pattern: skip.
     }
-  
+
   return matchers;
 }
 
