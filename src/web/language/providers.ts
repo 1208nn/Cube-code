@@ -207,7 +207,7 @@ export function registerHoverProvider(
       if (url) {
         md.appendMarkdown(
           stat && isImage(ref)
-            ? `![${name}](${url}|width=200,height=200)\n\n`
+            ? `![${name}](${url}|width=200)\n\n`
             : `[${url}](${url})\n\n`,
         );
       }
