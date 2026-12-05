@@ -8,6 +8,7 @@ import {
 } from "./state";
 import { CubeNode, nodeKey, nodeUri } from "./tree";
 import { CubeTreeProvider } from "./tree";
+import { CubeFileSystemProvider } from "./fs/provider";
 import { uploadFiles } from "./upload";
 
 // #region Helpers
@@ -52,6 +53,7 @@ export interface CommandDeps {
   client: CubeClient;
   tree: CubeTreeProvider;
   treeView: vscode.TreeView<CubeNode>;
+  fs: CubeFileSystemProvider;
 }
 
 // Context menus pass (clickedItem, allSelected); prefer the selection array.
@@ -68,7 +70,7 @@ function selectedFiles(
 // #endregion
 
 export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
-  const { context, client, tree, treeView } = deps;
+  const { context, client, tree, treeView, fs } = deps;
 
   const reg = (name: string, fn: CommandFn) =>
     vscode.commands.registerCommand(name, runSafely(fn));
@@ -144,7 +146,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     bucket: string,
     location: string,
     uris: vscode.Uri[],
-  ): Promise<void> => uploadFiles(client, tree, bucket, location, uris);
+  ): Promise<void> =>
+    uploadFiles(client, tree, bucket, location, uris, (b, l) =>
+      fs.invalidate(b, l),
+    );
 
   const pickLocalFiles = (title: string) =>
     vscode.window.showOpenDialog({
@@ -419,6 +424,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           deleteLabel,
         );
         if (confirm !== deleteLabel) return;
+        const invalids = new Set<string>();
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
@@ -429,12 +435,20 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             const step = 100 / targets.length;
             for (const t of targets) {
               progress.report({ message: t.meta.name });
-              await client.delete(t.bucket, nodeKey(t));
+              const key = nodeKey(t);
+              await client.delete(t.bucket, key);
+              const location = key.includes("/")
+                ? key.slice(0, key.lastIndexOf("/"))
+                : "";
+              invalids.add(`${t.bucket}::${location}`);
               progress.report({ increment: step });
             }
           },
         );
-        tree.refresh();
+        for (const k of invalids) {
+          const sep = k.indexOf("::");
+          tree.invalidate(k.slice(0, sep), k.slice(sep + 2));
+        }
         await closeDeletedTabs(targets);
         await vscode.window.showInformationMessage(
           vscode.l10n.t("Cube: Deleted {0} files.", targets.length),

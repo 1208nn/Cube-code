@@ -30,6 +30,7 @@
   "Cube: Uploaded {0} files to {1}.": "Cube：已上传 {0} 个文件到 {1}。",
   "Cube: Uploading to {0}": "Cube：正在上传到 {0}",
   "Cube: {0}": "Cube：{0}",
+  "Cube: {0} Changes are still staged; edit and save again to retry.": "Cube：{0} 更改仍暂存；修改后再次保存即可重试。",
   "Cube reference points to a missing file: {0}/{1}": "Cube 引用指向的文件不存在：{0}/{1}",
   "Delete": "删除",
   "Delete {0} selected files? This cannot be undone.": "确定要删除选中的 {0} 个文件吗？此操作不可撤销。",

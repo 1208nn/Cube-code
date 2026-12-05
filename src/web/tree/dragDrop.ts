@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { CubeClient } from "../api";
+import { CubeFileSystemProvider } from "../fs/provider";
 import { getPrefs, webpConvertibleRegex } from "../upload";
 import { CubeNode, nodeKey, nodeUri } from "./types";
 import { CubeTreeProvider } from "./provider";
@@ -27,6 +28,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
   constructor(
     private readonly client: CubeClient,
     private readonly tree: CubeTreeProvider,
+    private readonly fs: CubeFileSystemProvider,
   ) {}
 
   // #region Drop (upload)
@@ -121,6 +123,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       },
     );
     this.tree.invalidate(bucket, location);
+    this.fs.invalidate(bucket, location);
     await vscode.window.showInformationMessage(
       vscode.l10n.t(
         "Cube: Uploaded {0} files to {1}.",

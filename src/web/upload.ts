@@ -36,6 +36,7 @@ export async function uploadFiles(
   bucket: string,
   location: string,
   uris: vscode.Uri[],
+  onInvalidate?: (bucket: string, location: string) => void,
 ): Promise<void> {
   await vscode.window.withProgress(
     {
@@ -65,6 +66,7 @@ export async function uploadFiles(
     },
   );
   tree.invalidate(bucket, location);
+  onInvalidate?.(bucket, location);
   await vscode.window.showInformationMessage(
     vscode.l10n.t(
       "Cube: Uploaded {0} files to {1}.",

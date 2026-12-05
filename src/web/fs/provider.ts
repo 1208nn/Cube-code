@@ -69,6 +69,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this.dirCache.clear();
   }
 
+  invalidate(bucket: string, location: string): void {
+    this.dirCache.delete(`${bucket}::${location}`);
+  }
+
   watch(
     _uri: vscode.Uri,
     _options: { recursive: boolean; excludes: string[] },
@@ -157,9 +161,11 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const pendingKey = uri.toString();
     this.pendingWrites.set(pendingKey, { uri, content });
     void this.flushPending(pendingKey).catch((e: unknown) => {
-      this.pendingWrites.delete(pendingKey);
       void vscode.window.showErrorMessage(
-        vscode.l10n.t("Cube: {0}", e instanceof Error ? e.message : String(e)),
+        vscode.l10n.t(
+          "Cube: {0} Changes are still staged; edit and save again to retry.",
+          e instanceof Error ? e.message : String(e),
+        ),
       );
     });
   }

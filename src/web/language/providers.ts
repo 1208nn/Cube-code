@@ -207,27 +207,26 @@ const isSilentError = (e: unknown): boolean =>
   e instanceof ConfigError ||
   (e instanceof vscode.FileSystemError && e.code === "Unavailable");
 
+const VALIDATE_BATCH = 4;
+
 export async function validateDocument(
   collection: vscode.DiagnosticCollection,
   document: vscode.TextDocument,
 ): Promise<void> {
+  const version = document.version;
   const refs = extractRefs(document.getText(), getMatchers());
-  const diags: vscode.Diagnostic[] = [];
-  // An unconfigured backend must not nag on every file: clear and stop.
-  for (const ref of refs) {
+  const tasks = refs.map((ref) => async () => {
     try {
       await vscode.workspace.fs.stat(cubeUri(ref.bucket, ref.key));
+      return undefined;
     } catch (e) {
-      if (isSilentError(e)) {
-        collection.set(document.uri, []);
-        return;
-      }
-      const range = new vscode.Range(
-        document.positionAt(ref.index),
-        document.positionAt(ref.index + ref.length),
-      );
+      // An unconfigured backend must not nag on every file: clear and stop.
+      if (isSilentError(e)) return "silent" as const;
       const diag = new vscode.Diagnostic(
-        range,
+        new vscode.Range(
+          document.positionAt(ref.index),
+          document.positionAt(ref.index + ref.length),
+        ),
         vscode.l10n.t(
           "Cube reference points to a missing file: {0}/{1}",
           ref.bucket,
@@ -236,9 +235,26 @@ export async function validateDocument(
         vscode.DiagnosticSeverity.Warning,
       );
       diag.source = "cube-oss";
-      diags.push(diag);
+      return diag;
     }
+  });
+  const results: (vscode.Diagnostic | "silent" | undefined)[] = [];
+  for (let i = 0; i < tasks.length; i += VALIDATE_BATCH) {
+    if (document.isClosed || document.version !== version) return;
+    results.push(
+      ...(await Promise.all(
+        tasks.slice(i, i + VALIDATE_BATCH).map((task) => task()),
+      )),
+    );
   }
-  collection.set(document.uri, diags);
+  if (document.isClosed || document.version !== version) return;
+  if (results.includes("silent")) {
+    collection.set(document.uri, []);
+    return;
+  }
+  collection.set(
+    document.uri,
+    results.filter((r): r is vscode.Diagnostic => !!r),
+  );
 }
 // #endregion

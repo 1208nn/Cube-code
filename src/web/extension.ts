@@ -20,10 +20,10 @@ export async function activate(
     client,
     async () => !!(await getApiKey(context)),
   );
-  const dragDrop = new CubeDragDropController(client, tree);
   const fsProvider = new CubeFileSystemProvider(client, (bucket, location) =>
     tree.invalidate(bucket, location),
   );
+  const dragDrop = new CubeDragDropController(client, tree, fsProvider);
 
   const treeView = vscode.window.createTreeView("cubeExplorer", {
     treeDataProvider: tree,
@@ -37,7 +37,7 @@ export async function activate(
     vscode.workspace.registerFileSystemProvider("cube", fsProvider, {
       isCaseSensitive: true,
     }),
-    ...registerCommands({ context, client, tree, treeView }),
+    ...registerCommands({ context, client, tree, treeView, fs: fsProvider }),
     ...registerLanguageFeatures({ client }),
     context.secrets.onDidChange(() => {
       void updateContextKeys(context).then(() => tree.refresh());

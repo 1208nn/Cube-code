@@ -90,6 +90,12 @@ export class CubeClient {
         wrap.code,
       );
     }
+    if (!resp.ok) {
+      throw new ApiError(
+        vscode.l10n.t("Request failed (code {0})", resp.status),
+        resp.status,
+      );
+    }
     return wrap?.data as T;
   }
 
