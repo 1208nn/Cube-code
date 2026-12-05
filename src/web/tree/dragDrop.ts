@@ -10,10 +10,7 @@ interface DroppedFile {
   read: () => Promise<Uint8Array>;
 }
 
-/**
- * Drop onto the tree => upload. Drag from the tree => produce real files
- * (DataTransferFile) so the OS / Explorer can save them wherever you drop.
- */
+// Drop => upload; drag from tree => real files the OS can save anywhere.
 export class CubeDragDropController implements vscode.TreeDragAndDropController<CubeNode> {
   private static readonly TREE_MIME = "application/vnd.code.tree.cubeexplorer";
   readonly dragMimeTypes: readonly string[] = [
@@ -32,12 +29,13 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     private readonly tree: CubeTreeProvider,
   ) {}
 
+  // #region Drop (upload)
   async handleDrop(
     target: CubeNode | undefined,
     dataTransfer: vscode.DataTransfer,
     token: vscode.CancellationToken,
   ): Promise<void> {
-    // Our own drag (a tree item being dragged) — don't treat it as an upload.
+    // Our own drag is not an upload.
     if (dataTransfer.get(CubeDragDropController.TREE_MIME)) {
       return;
     }
@@ -52,7 +50,6 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     const bucket = target.bucket;
     let location: string;
     if (target.kind === "file") {
-      // Dropping onto a file uploads into its parent folder.
       const key = nodeKey(target);
       location = key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "";
     } else if (target.kind === "dir") {
@@ -62,11 +59,10 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     }
 
     const files: DroppedFile[] = [];
-    // Track names already collected via uri-list so the browser-File loop
-    // below doesn't re-add duplicates when both sources carry the same items.
+    // Both sources can carry the same items; keep the first copy.
     const seenNames = new Set<string>();
 
-    // From VS Code Explorer / desktop (uri-list)
+    // VS Code Explorer / desktop: uri-list.
     const uriItem = dataTransfer.get("text/uri-list");
     if (uriItem) {
       const text = await uriItem.asString();
@@ -87,9 +83,8 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       }
     }
 
-    // From OS into a web extension host (browser File objects).
-    // Skip mime types that are not actual file payloads to avoid treating
-    // the uri-list string itself as a file.
+    // OS drag into a web host: browser File objects. Skip non-file mimes so
+    // the uri-list string isn't treated as a file.
     const skipMimes = new Set([
       "text/uri-list",
       CubeDragDropController.TREE_MIME,
@@ -148,6 +143,9 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     );
   }
 
+  // #endregion
+
+  // #region Drag (download)
   async handleDrag(
     source: readonly CubeNode[],
     dataTransfer: vscode.DataTransfer,
@@ -157,8 +155,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       return;
     }
 
-    // Set minimal data first so the drag is always valid, even if later
-    // (network-dependent) steps fail. A rejected handleDrag aborts the drag.
+    // Set minimal data first; a rejected handleDrag aborts the drag.
     dataTransfer.set(
       CubeDragDropController.TREE_MIME,
       new vscode.DataTransferItem(source),
@@ -179,10 +176,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       return;
     }
 
-    // Build real files to drop onto the OS / Explorer. A single `file` node is
-    // known without any network call, so its drag starts instantly. Directories
-    // and buckets need enumeration, which is best-effort (wrapped so a failure
-    // can't abort the drag).
+    // A single file starts instantly; dirs/buckets need best-effort enumeration.
     const files: unknown[] = [];
     for (const node of source) {
       if (token.isCancellationRequested) {
@@ -206,7 +200,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
           );
         }
       } catch {
-        // Couldn't enumerate now (e.g. offline) — skip this node.
+        // Enumeration failed (e.g. offline): skip this node.
       }
     }
     if (files.length) {
@@ -214,7 +208,6 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     }
   }
 
-  /** Recursively gather every file under a node (expanding dirs/buckets). */
   private async collectFiles(
     node: CubeNode,
     out: { bucket: string; key: string; name: string }[],
@@ -254,4 +247,5 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       }
     }
   }
+  // #endregion
 }

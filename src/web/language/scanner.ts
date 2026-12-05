@@ -6,13 +6,11 @@ export interface CubeRef {
   length: number;
 }
 
-/** A prebuilt regex plus its original source string (for diagnostics). */
 export interface RefMatcher {
   regex: RegExp;
-  source: string;
 }
 
-function escapeRegExp(value: string): string {
+export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -24,47 +22,33 @@ function decode(value: string): string {
   }
 }
 
-/**
- * Default matcher for public file URLs: `<apiUrl>files/<bucket>/<key>`.
- * The bucket captures up to any of /?#"'\ (so the URL stops at quotes or
- * query/fragment separators); the key stops at "'\s)<># so markdown/HTML
- * terminators (quotes, whitespace, parens, tags, anchors) end the match.
- */
+// `<apiUrl>files/<bucket>/<key>`; the char classes stop at markdown/HTML
+// terminators (quotes, whitespace, parens, tags, query/fragment markers).
 export function buildDefaultPattern(apiUrl: string): RefMatcher {
   const base = escapeRegExp(apiUrl.trim().replace(/\/+$/, ""));
   const source = String.raw`${base}/files/(?<bucket>[^/?#"'\\\s]+)/(?<key>[^"'\s)<>#]+)`;
-  return { regex: new RegExp(source, "g"), source };
+  return { regex: new RegExp(source, "g") };
 }
 
-/**
- * Build the matcher list: the default pattern is always first, then custom
- * patterns from `cube-oss.references.patterns` (named `bucket`/`key` groups,
- * falling back to positional $1/$2). Invalid regexes are skipped and reported
- * in `errors` — never fatal, so one bad user pattern can't disable the feature.
- */
+// Custom patterns use named `bucket`/`key` groups or positional $1/$2.
+// Invalid regexes are skipped so one bad pattern can't disable the feature.
 export function buildMatchers(
   apiUrl: string,
   patterns: string[],
-): { matchers: RefMatcher[]; errors: string[] } {
-  // Without an apiUrl there is no public URL to recognize; the unanchored
-  // "files/..." pattern would hijack unrelated links in every document.
+): RefMatcher[] {
+  // Without apiUrl the unanchored "files/..." pattern would hijack unrelated links.
   const matchers = apiUrl.trim() ? [buildDefaultPattern(apiUrl)] : [];
-  const errors: string[] = [];
   for (const pattern of patterns) {
     try {
-      matchers.push({ regex: new RegExp(pattern, "g"), source: pattern });
+      matchers.push({ regex: new RegExp(pattern, "g") });
     } catch {
-      errors.push(pattern);
+      // Invalid user pattern: skip.
     }
   }
-  return { matchers, errors };
+  return matchers;
 }
 
-/**
- * Scan `text` with each matcher (single pass per matcher), up to `max` refs.
- * Overlapping spans keep the first match (from the earliest matcher); bucket
- * and key are decoded, falling back to the raw value on malformed escapes.
- */
+// Overlaps keep the earliest matcher's span; decode failures fall back to raw.
 export function extractRefs(
   text: string,
   matchers: RefMatcher[],

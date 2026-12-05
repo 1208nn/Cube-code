@@ -17,7 +17,7 @@ suite("Cube reference scanner", () => {
   });
 
   test("custom pattern with named groups is supported", () => {
-    const { matchers } = buildMatchers("https://oss.example.com", [
+    const matchers = buildMatchers("https://oss.example.com", [
       "myimg://(?<bucket>\\w+)/(?<key>.+?)",
     ]);
     const refs = extractRefs("see myimg://photos/a.png here", matchers);
@@ -25,12 +25,9 @@ suite("Cube reference scanner", () => {
     assert.strictEqual(refs[0].bucket, "photos");
   });
 
-  test("invalid custom patterns are reported and skipped", () => {
-    const { matchers, errors } = buildMatchers("https://oss.example.com", [
-      "([",
-    ]);
+  test("invalid custom patterns are skipped silently", () => {
+    const matchers = buildMatchers("https://oss.example.com", ["(["]);
     assert.strictEqual(matchers.length, 1);
-    assert.deepStrictEqual(errors, ["(["]);
   });
 
   test("extractRefs respects max", () => {

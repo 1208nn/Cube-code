@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import { CubeClient } from "../api";
 import {
   documentSelector,
   LanguageDeps,
@@ -13,12 +12,6 @@ import {
 
 const DEBOUNCE_MS = 400;
 
-/**
- * Registers completion/definition/link/hover providers plus reference validation.
- * Validation runs immediately on open, save and active-editor change, and
- * debounced (400ms) on content change; documents over 500k chars are skipped.
- * Diagnostics are per-document and cleared when the document closes.
- */
 export function registerLanguageFeatures(
   deps: LanguageDeps,
 ): vscode.Disposable[] {

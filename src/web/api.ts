@@ -124,7 +124,6 @@ export class CubeClient {
     await this.request<unknown>("api/delete", { method: "DELETE", body: form });
   }
 
-  /** Percent-encode each path segment of an object key. */
   private encodedPath(objectKey: string): string {
     return objectKey.split("/").map(encodeURIComponent).join("/");
   }
@@ -139,7 +138,6 @@ export class CubeClient {
     return `${this.baseUrl()}thumbnails/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
 
-  /** Fetch raw bytes of an object via its public file URL. */
   async download(bucket: string, objectKey: string): Promise<Uint8Array> {
     let resp: Response;
     try {

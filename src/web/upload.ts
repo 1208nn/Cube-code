@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import { CubeClient } from "./api";
+import { escapeRegExp } from "./language/scanner";
 import { CubeTreeProvider } from "./tree";
 
-/** Read upload preferences from workspace configuration. */
 export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   return {
@@ -11,7 +11,6 @@ export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   };
 }
 
-/** Build a case-insensitive regex for formats that can be converted to WebP. */
 export function webpConvertibleRegex(): RegExp {
   const exts = vscode.workspace
     .getConfiguration("cube-oss")
@@ -26,13 +25,11 @@ export function webpConvertibleRegex(): RegExp {
   ];
   const parts = exts.map((e) => {
     const ext = e.trim().toLowerCase();
-    const dotted = ext.startsWith(".") ? ext : "." + ext;
-    return dotted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return escapeRegExp(ext.startsWith(".") ? ext : "." + ext);
   });
   return new RegExp(`(${parts.join("|")})$`, "i");
 }
 
-/** Upload local URIs into bucket/location with a progress notification. */
 export async function uploadFiles(
   client: CubeClient,
   tree: CubeTreeProvider,

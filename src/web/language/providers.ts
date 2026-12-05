@@ -7,29 +7,15 @@ export interface LanguageDeps {
   client: CubeClient;
 }
 
-/**
- * Upper bound on document size for the language features. Scanning is a
- * regex pass over the whole text (O(doc)), so skip huge documents to keep
- * hover/definition/links responsive.
- */
+// A full-text regex scan per request would make hover/links sluggish on huge documents.
 export const MAX_DOCUMENT_CHARS = 500_000;
 
-/**
- * Targets every file-scheme document, regardless of language: scanning is
- * regex-based (buildMatchers/extractRefs), so it is language-independent.
- * Restricting to scheme "file" means we never touch virtual/untitled
- * documents (their content isn't in the workspace and cube refs there would
- * produce diagnostics we can't meaningfully keep).
- */
+// Regex scanning is language-independent; "file" excludes virtual/untitled docs.
 export function documentSelector(): vscode.DocumentSelector {
   return [{ scheme: "file" }];
 }
 
-/**
- * URI for the cube filesystem provider. Uses Uri.from (not Uri.parse) so that
- * `#`, `?` and `/` inside keys are percent-encoded as path/fragment syntax
- * instead of being misinterpreted; the provider's parseUri decodes them back.
- */
+// Uri.from encodes `#`, `?` and `/` in keys; Uri.parse would misread them as syntax.
 export function cubeUri(bucket: string, key: string): vscode.Uri {
   return vscode.Uri.from({
     scheme: "cube",
@@ -38,6 +24,7 @@ export function cubeUri(bucket: string, key: string): vscode.Uri {
   });
 }
 
+// #region Ref scanning
 function getMatchers() {
   const config = vscode.workspace.getConfiguration("cube-oss");
   return buildMatchers(
@@ -45,12 +32,6 @@ function getMatchers() {
     config.get("references.patterns", []),
   );
 }
-
-/**
- * The ref containing `position`, if any. Re-scans the whole document via
- * extractRefs and matches by span; the O(doc) cost is fine because this only
- * runs on hover/definition requests, not on every keystroke.
- */
 function refAt(
   document: vscode.TextDocument,
   position: vscode.Position,
@@ -59,7 +40,7 @@ function refAt(
     return undefined;
   }
   const offset = document.offsetAt(position);
-  return extractRefs(document.getText(), getMatchers().matchers).find(
+  return extractRefs(document.getText(), getMatchers()).find(
     (ref) => ref.index <= offset && offset <= ref.index + ref.length,
   );
 }
@@ -70,19 +51,13 @@ interface RefPrefix {
   partial: string;
 }
 
-/**
- * Longest in-line reference prefix ending at the cursor, e.g. for
- * "...files/photos/a b/im" -> bucket "photos", dir "a b", partial "im".
- * An empty bucket means the user is still typing the bucket name.
- */
+// E.g. "...files/photos/a b/im" -> bucket "photos", dir "a b", partial "im".
 function refPrefix(lineText: string): RefPrefix | undefined {
   const idx = lineText.lastIndexOf("files/");
   if (idx === -1) {
     return undefined;
   }
-  // `fileUrl` always emits ".../files/", so a real reference has "/" (or line
-  // start) right before "files/". Otherwise words like "profiles/" or
-  // "my files/" would falsely trigger bucket completion.
+  // Require "/" or line start before "files/" so "profiles/" doesn't trigger.
   if (idx > 0 && lineText[idx - 1] !== "/") {
     return undefined;
   }
@@ -103,6 +78,9 @@ function refPrefix(lineText: string): RefPrefix | undefined {
   };
 }
 
+// #endregion
+
+// #region Providers
 export function registerCompletionProvider(
   deps: LanguageDeps,
   selector: vscode.DocumentSelector,
@@ -119,9 +97,6 @@ export function registerCompletionProvider(
           return undefined;
         }
         try {
-          // Two modes: no bucket typed yet -> offer buckets; bucket present ->
-          // walk the provider's cached readDirectory for the current dir.
-          // Cache misses trigger a one-time fetch, then serve from cache.
           const results = parsed.bucket
             ? (
                 await vscode.workspace.fs.readDirectory(
@@ -162,24 +137,18 @@ export function registerCompletionProvider(
   );
 }
 
-/**
- * DocumentLinks make Ctrl+Click open the cube editor instead of the public
- * URL in a browser: VS Code's built-in URL detection (selector {language:"*"})
- * follows links externally even when a DefinitionProvider answers, but a
- * more-specific DocumentLinkProvider's links replace overlapping built-in
- * links (LinksList._union).
- */
+// Ctrl+Click must open the cube editor, not the public URL in a browser.
+// Built-in URL detection wins over DefinitionProvider, but a more-specific
+// DocumentLinkProvider replaces overlapping built-in links (LinksList._union).
 export function registerDocumentLinkProvider(
   selector: vscode.DocumentSelector,
 ): vscode.Disposable {
   return vscode.languages.registerDocumentLinkProvider(selector, {
     provideDocumentLinks(document) {
-      // Skip huge documents: the regex scan is O(doc) and this runs on every
-      // render of the links list.
       if (document.getText().length > MAX_DOCUMENT_CHARS) {
         return undefined;
       }
-      return extractRefs(document.getText(), getMatchers().matchers).map(
+      return extractRefs(document.getText(), getMatchers()).map(
         (ref) =>
           new vscode.DocumentLink(
             new vscode.Range(
@@ -229,8 +198,7 @@ export function registerHoverProvider(
       } catch {
         stat = undefined;
       }
-      // fileUrl only throws ConfigError on an empty apiUrl; degrade to
-      // name-only hover in that case.
+      // Empty apiUrl makes fileUrl throw; degrade to name-only hover.
       let url: string | undefined;
       try {
         url = deps.client.fileUrl(ref.bucket, ref.key);
@@ -255,6 +223,9 @@ export function registerHoverProvider(
   });
 }
 
+// #endregion
+
+// #region Validation
 function isSilentError(e: unknown): boolean {
   return (
     e instanceof AuthError ||
@@ -267,16 +238,13 @@ export async function validateDocument(
   collection: vscode.DiagnosticCollection,
   document: vscode.TextDocument,
 ): Promise<void> {
-  const refs = extractRefs(document.getText(), getMatchers().matchers);
+  const refs = extractRefs(document.getText(), getMatchers());
   const diags: vscode.Diagnostic[] = [];
-  // Refs are checked sequentially via the provider's cached stat; on auth/
-  // config errors or backend unavailability we clear diagnostics and stop —
-  // an unconfigured backend must not nag the user on every file.
+  // An unconfigured backend must not nag on every file: clear and stop.
   for (const ref of refs) {
     try {
       await vscode.workspace.fs.stat(cubeUri(ref.bucket, ref.key));
     } catch (e) {
-      // Unconfigured backend or transient unavailability: stay silent.
       if (isSilentError(e)) {
         collection.set(document.uri, []);
         return;
@@ -300,3 +268,4 @@ export async function validateDocument(
   }
   collection.set(document.uri, diags);
 }
+// #endregion

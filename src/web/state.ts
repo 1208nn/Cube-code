@@ -29,11 +29,7 @@ export function getApiUrl(): string {
     .get<string>("apiUrl", "");
 }
 
-/**
- * Push the upload-mode settings into context keys so the view-title toggle items
- * can show the correct item via `when`. Called both at startup (after menus are
- * registered) and whenever the settings change.
- */
+// Drive view-title toggles via `when` context keys.
 export function syncToggleContextKeys(): void {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   const convertWebp = cfg.get<boolean>("convertWebp", true);

@@ -51,8 +51,7 @@ export async function activate(
   );
 
   await updateContextKeys(context);
-  // Sync toggle context keys now that menus are registered, so the title-bar
-  // toggles reflect saved settings immediately.
+  // Set toggle context keys so title-bar menus reflect saved settings.
   syncToggleContextKeys();
 }
 

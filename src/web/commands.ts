@@ -10,9 +10,9 @@ import { CubeNode, nodeKey, nodeUri } from "./tree";
 import { CubeTreeProvider } from "./tree";
 import { uploadFiles } from "./upload";
 
+// #region Helpers
 type CommandFn = (...args: any[]) => unknown;
 
-/** Wrap a command body with unified error handling UX. */
 function runSafely(fn: CommandFn): CommandFn {
   return async (...args: any[]) => {
     try {
@@ -58,11 +58,7 @@ export interface CommandDeps {
   treeView: vscode.TreeView<CubeNode>;
 }
 
-/**
- * Normalize the arguments a view context-menu handler receives into the list of
- * selected FILE nodes. With `canSelectMany: true` VS Code passes
- * `(clickedItem, allSelected[])`, so we prefer the selected array when present.
- */
+// Context menus pass (clickedItem, allSelected); prefer the selection array.
 function selectedFiles(
   node: CubeNode | undefined,
   nodes?: readonly CubeNode[],
@@ -73,16 +69,16 @@ function selectedFiles(
   );
 }
 
+// #endregion
+
 export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const { context, client, tree, treeView } = deps;
 
   const reg = (name: string, fn: CommandFn) =>
     vscode.commands.registerCommand(name, runSafely(fn));
 
-  // Track the latest multi-selection. Commands invoked WITHOUT arguments (e.g.
-  // the Delete keybinding, or palette) can't rely on the live `treeView.selection`
-  // read at key-press time, which can come back empty — so we keep the last
-  // known selection and fall back to it.
+  // Keybindings/palette pass no args and `treeView.selection` can be empty at
+  // key-press time, so track the last selection.
   let currentSelection: readonly CubeNode[] = [];
   context.subscriptions.push(
     treeView.onDidChangeSelection((e) => {
@@ -90,7 +86,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }),
   );
 
-  // Fall back to the tracked selection for keybindings / palette (no args).
   const selectedFileNodes = (
     node: CubeNode | undefined,
     nodes?: readonly CubeNode[],
@@ -100,12 +95,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       return fromArgs;
     }
     const sel = currentSelection.length ? currentSelection : treeView.selection;
-    return sel.filter(
-      (n): n is Extract<CubeNode, { kind: "file" }> => n.kind === "file",
-    );
+    return selectedFiles(undefined, sel);
   };
 
-  /** Close any open editor tabs whose resource URI matches a deleted node. */
   const closeDeletedTabs = async (
     targets: readonly CubeNode[],
   ): Promise<void> => {
@@ -122,7 +114,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }
   };
 
-  // Keep the title-bar toggle items in sync with the upload-mode settings.
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
@@ -141,10 +132,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     });
   };
 
-  /**
-   * Resolve bucket + base location from a tree node context.
-   * Returns `undefined` for bucket if the user cancels the picker.
-   */
   const resolveBucketLocation = async (
     node: CubeNode | undefined,
   ): Promise<{ bucket: string; location: string } | undefined> => {
@@ -161,7 +148,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     return { bucket, location: "" };
   };
 
-  /** Upload local files into bucket/location with progress. */
   const uploadFilesLocal = async (
     bucket: string,
     location: string,
@@ -183,6 +169,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   };
 
   return [
+    // #region Config & settings
     reg("cube.setApiKey", async () => {
       const key = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: Set API Key"),
@@ -231,8 +218,8 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 
     reg("cube.refresh", () => tree.refresh()),
 
-    // Menu label = the ACTION performed; the matching `when` shows it only while
-    // the opposite mode is active, so clicking switches and the menu re-renders.
+    // Each toggle shows only while the opposite mode is active, so clicking
+    // switches the mode and the menu re-renders.
     reg("cube.setFilenameKeep", () => setBool("useUuid", false)),
     reg("cube.setFilenameRandom", () => setBool("useUuid", true)),
     reg("cube.setFormatWebp", () => setBool("convertWebp", true)),
@@ -245,6 +232,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       );
     }),
 
+    // #endregion
+
+    // #region Upload
     reg("cube.uploadFile", async (node?: CubeNode) => {
       const resolved = await resolveBucketLocation(node);
       if (!resolved) {
@@ -263,8 +253,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       await uploadFilesLocal(bucket, location, uris);
     }),
 
-    // Folders materialize on upload (backend has no explicit mkdir): the command
-    // asks for a folder name, then uploads chosen files into that location.
+    // Backend has no mkdir; the folder is created by uploading into its path.
     reg("cube.newFolder", async (node?: CubeNode) => {
       const resolved = await resolveBucketLocation(node);
       if (!resolved) {
@@ -301,6 +290,9 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       await uploadFilesLocal(bucket, location, uris);
     }),
 
+    // #endregion
+
+    // #region File actions
     reg(
       "cube.downloadFile",
       async (node: CubeNode, nodes?: readonly CubeNode[]) => {
@@ -309,7 +301,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           return;
         }
 
-        // Single file keeps the familiar "pick save location" dialog.
         if (targets.length === 1) {
           const t = targets[0];
           const target = await vscode.window.showSaveDialog({
@@ -336,7 +327,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           return;
         }
 
-        // Multiple files: pick one destination folder, download them all into it.
         const picked = await vscode.window.showOpenDialog({
           canSelectFiles: false,
           canSelectFolders: true,
@@ -467,7 +457,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         if (confirm !== deleteLabel) {
           return;
         }
-        const invalids = new Set<string>();
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
@@ -480,18 +469,14 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
               progress.report({ message: t.meta.name });
               const key = nodeKey(t);
               await client.delete(t.bucket, key);
-              const location = key.includes("/")
-                ? key.slice(0, key.lastIndexOf("/"))
-                : "";
-              invalids.add(`${t.bucket}::${location}`);
+              tree.invalidate(
+                t.bucket,
+                key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "",
+              );
               progress.report({ increment: step });
             }
           },
         );
-        for (const k of invalids) {
-          const sep = k.indexOf("::");
-          tree.invalidate(k.slice(0, sep), k.slice(sep + 2));
-        }
         await closeDeletedTabs(targets);
         await vscode.window.showInformationMessage(
           vscode.l10n.t("Cube: Deleted {0} files.", targets.length),
@@ -512,8 +497,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         try {
           await vscode.env.clipboard.writeText(urls);
         } catch {
-          // The async clipboard API can be blocked (e.g. non-secure context in a
-          // web extension). Fall back to a pre-filled input box the user can copy.
+          // Clipboard API can be blocked in web contexts; let the user copy manually.
           await vscode.window.showInputBox({
             title: vscode.l10n.t(
               "Cube: Copy {0} file URLs (copy manually)",
@@ -536,9 +520,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       if (node?.kind !== "file") {
         return;
       }
-      // Open the file but keep focus in the explorer so that a fast open (when
-      // the network is quick) doesn't steal focus from the sidebar and break
-      // continued Ctrl/Shift multi-select in the tree.
+      // Keep focus in the tree so a fast open doesn't break Ctrl/Shift multi-select.
       await vscode.commands.executeCommand("vscode.open", nodeUri(node), {
         preserveFocus: true,
       });
@@ -570,14 +552,12 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 <body><img src="${src}" alt="${escapedName}"></body>
 </html>`;
     }),
+    // #endregion
   ];
 }
 
-/**
- * Default download target: configured `cube-oss.downloadDirectory` first (web
- * extensions cannot resolve the OS home dir, so set it to e.g.
- * `C:/Users/you/Downloads`), then the first workspace folder.
- */
+// Web extensions can't resolve the OS home dir, so use the configured
+// downloadDirectory first, then the first workspace folder.
 function defaultDownloadUri(name: string): vscode.Uri {
   const dir = vscode.workspace
     .getConfiguration("cube-oss")
