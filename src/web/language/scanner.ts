@@ -1,3 +1,4 @@
+/** A reference found in text; `index`/`length` are the span in the source text. */
 export interface CubeRef {
   bucket: string;
   key: string;
@@ -5,6 +6,7 @@ export interface CubeRef {
   length: number;
 }
 
+/** A prebuilt regex plus its original source string (for diagnostics). */
 export interface RefMatcher {
   regex: RegExp;
   source: string;
@@ -22,7 +24,12 @@ function decode(value: string): string {
   }
 }
 
-/** Default matcher for public file URLs: `<apiUrl>files/<bucket>/<key>`. */
+/**
+ * Default matcher for public file URLs: `<apiUrl>files/<bucket>/<key>`.
+ * The bucket captures up to any of /?#"'\ (so the URL stops at quotes or
+ * query/fragment separators); the key stops at "'\s)<># so markdown/HTML
+ * terminators (quotes, whitespace, parens, tags, anchors) end the match.
+ */
 export function buildDefaultPattern(apiUrl: string): RefMatcher {
   const base = escapeRegExp(apiUrl.trim().replace(/\/+$/, ""));
   const source = String.raw`${base}/files/(?<bucket>[^/?#"'\\\s]+)/(?<key>[^"'\s)<>#]+)`;
@@ -30,8 +37,10 @@ export function buildDefaultPattern(apiUrl: string): RefMatcher {
 }
 
 /**
- * Default pattern first, then custom patterns (named groups bucket/key,
- * falling back to positional $1/$2). Invalid regexes are skipped and reported.
+ * Build the matcher list: the default pattern is always first, then custom
+ * patterns from `cube-oss.references.patterns` (named `bucket`/`key` groups,
+ * falling back to positional $1/$2). Invalid regexes are skipped and reported
+ * in `errors` — never fatal, so one bad user pattern can't disable the feature.
  */
 export function buildMatchers(
   apiUrl: string,
@@ -49,7 +58,11 @@ export function buildMatchers(
   return { matchers, errors };
 }
 
-/** One pass per matcher, dropping refs that overlap an already-kept span. */
+/**
+ * Scan `text` with each matcher (single pass per matcher), up to `max` refs.
+ * Overlapping spans keep the first match (from the earliest matcher); bucket
+ * and key are decoded, falling back to the raw value on malformed escapes.
+ */
 export function extractRefs(
   text: string,
   matchers: RefMatcher[],

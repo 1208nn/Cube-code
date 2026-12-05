@@ -12,6 +12,12 @@ import {
 const DEBOUNCE_MS = 400;
 const MAX_DOCUMENT_CHARS = 500_000;
 
+/**
+ * Registers completion/definition/hover providers plus reference validation.
+ * Validation runs immediately on open, save and active-editor change, and
+ * debounced (400ms) on content change; documents over 500k chars are skipped.
+ * Diagnostics are per-document and cleared when the document closes.
+ */
 export function registerLanguageFeatures(
   deps: LanguageDeps,
 ): vscode.Disposable[] {

@@ -28,6 +28,11 @@ export interface LanguageDeps {
   client: CubeClient;
 }
 
+/**
+ * Selector for enabled languages, restricted to scheme "file" so we never
+ * touch virtual/untitled documents (their content isn't in the workspace and
+ * cube refs there would produce diagnostics we can't meaningfully keep).
+ */
 export function documentSelector(): vscode.DocumentSelector {
   const languages = vscode.workspace
     .getConfiguration("cube-oss")
@@ -35,6 +40,11 @@ export function documentSelector(): vscode.DocumentSelector {
   return languages.map((language) => ({ language, scheme: "file" }));
 }
 
+/**
+ * URI for the cube filesystem provider. Uses Uri.from (not Uri.parse) so that
+ * `#`, `?` and `/` inside keys are percent-encoded as path/fragment syntax
+ * instead of being misinterpreted; the provider's parseUri decodes them back.
+ */
 export function cubeUri(bucket: string, key: string): vscode.Uri {
   return vscode.Uri.from({ scheme: "cube", authority: bucket, path: `/${key}` });
 }
@@ -47,11 +57,17 @@ function getMatchers() {
   );
 }
 
+/** Image extension lookup on the key's last path segment. */
 function isImage(ref: CubeRef): boolean {
   const ext = ref.key.split(".").pop()?.toLowerCase() ?? "";
   return IMAGE_EXTENSIONS.has(ext);
 }
 
+/**
+ * The ref containing `position`, if any. Re-scans the whole document via
+ * extractRefs and matches by span; the O(doc) cost is fine because this only
+ * runs on hover/definition requests, not on every keystroke.
+ */
 function refAt(
   document: vscode.TextDocument,
   position: vscode.Position,
@@ -117,6 +133,9 @@ export function registerCompletionProvider(
           return undefined;
         }
         try {
+          // Two modes: no bucket typed yet -> offer buckets; bucket present ->
+          // walk the provider's cached readDirectory for the current dir.
+          // Cache misses trigger a one-time fetch, then serve from cache.
           const results = parsed.bucket
             ? (
                 await vscode.workspace.fs.readDirectory(
@@ -240,6 +259,9 @@ export async function validateDocument(
 ): Promise<void> {
   const refs = extractRefs(document.getText(), getMatchers().matchers);
   const diags: vscode.Diagnostic[] = [];
+  // Refs are checked sequentially via the provider's cached stat; on auth/
+  // config errors or backend unavailability we clear diagnostics and stop —
+  // an unconfigured backend must not nag the user on every file.
   for (const ref of refs) {
     try {
       await vscode.workspace.fs.stat(cubeUri(ref.bucket, ref.key));
