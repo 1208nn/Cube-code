@@ -25,7 +25,6 @@
   "command.deleteFile": "Delete",
   "command.copyFileUrl": "Copy File URL",
   "command.openFile": "Open File",
-  "command.previewImage": "Preview Image",
   "walkthrough.title": "Get Started with Cube OSS",
   "walkthrough.description": "Connect your backend and start managing files from VS Code.",
   "walkthrough.step.apiUrl.title": "Set the API URL",

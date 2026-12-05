@@ -496,30 +496,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       });
     }),
 
-    reg("cube.previewImage", async (node: CubeNode) => {
-      if (node?.kind !== "file") return;
-      const panel = vscode.window.createWebviewPanel(
-        "cubeImagePreview",
-        node.meta.name,
-        vscode.ViewColumn.Beside,
-        { enableScripts: false },
-      );
-      const src = client.thumbnailUrl(node.bucket, nodeKey(node));
-      const escapedName = node.meta.name
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      panel.webview.html = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src http: https:; style-src 'unsafe-inline';">
-<style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#1e1e1e}img{max-width:100%;max-height:100vh}</style>
-</head>
-<body><img src="${src}" alt="${escapedName}"></body>
-</html>`;
-    }),
     // #endregion
   ];
 }

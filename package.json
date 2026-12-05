@@ -129,12 +129,6 @@
         "command": "cube.openFile",
         "title": "%command.openFile%",
         "category": "Cube"
-      },
-      {
-        "command": "cube.previewImage",
-        "title": "%command.previewImage%",
-        "category": "Cube",
-        "icon": "$(eye)"
       }
     ],
     "configuration": {
@@ -266,11 +260,6 @@
           "command": "cube.newFolder",
           "when": "view == cubeExplorer && viewItem =~ /^(bucket|folder)$/",
           "group": "1_modification"
-        },
-        {
-          "command": "cube.previewImage",
-          "when": "view == cubeExplorer && viewItem == image",
-          "group": "inline"
         },
         {
           "command": "cube.downloadFile",

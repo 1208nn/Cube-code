@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { CubeClient, FileMeta } from "../api";
-import { CubeNode, formatSize, nodeUri } from "./types";
+import { CubeNode, formatSize, nodeKey, nodeUri } from "./types";
 
 export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   private readonly _onDidChangeTreeData = new vscode.EventEmitter<
@@ -108,11 +108,20 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
         item.resourceUri = nodeUri(node);
         if (node.meta.size !== undefined)
           item.description = formatSize(node.meta.size);
+        const tooltip = new vscode.MarkdownString();
+        tooltip.appendText(node.meta.name);
         if (node.meta.last_modified)
-          item.tooltip = `${node.meta.name}\n${vscode.l10n.t(
-            "Modified: {0}",
-            node.meta.last_modified,
-          )}`;
+          tooltip.appendMarkdown(
+            `\n\n${vscode.l10n.t("Modified: {0}", node.meta.last_modified)}`,
+          );
+        if (isImage && !/\.svg$/i.test(node.meta.name)) {
+          tooltip.appendMarkdown("\n\n![");
+          tooltip.appendText(node.meta.name);
+          tooltip.appendMarkdown(
+            `](<${this.client.thumbnailUrl(node.bucket, nodeKey(node))}|width=240>)`,
+          );
+        }
+        item.tooltip = tooltip;
 
         item.command = {
           command: "cube.openFile",

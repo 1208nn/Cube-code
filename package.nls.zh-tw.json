@@ -25,7 +25,6 @@
   "command.deleteFile": "刪除",
   "command.copyFileUrl": "複製檔案網址",
   "command.openFile": "開啟檔案",
-  "command.previewImage": "預覽圖片",
   "walkthrough.title": "Cube OSS 入門",
   "walkthrough.description": "連線後端，開始在 VS Code 中管理檔案。",
   "walkthrough.step.apiUrl.title": "設定 API 位址",

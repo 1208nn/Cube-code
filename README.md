@@ -17,7 +17,7 @@ Manage your Cube OSS in your code.
 ## 功能
 
 - **资源管理器**：在活动栏的 Cube OSS 视图中浏览 Bucket、文件夹和文件，支持刷新。
-- **文件操作**：上传文件、新建文件夹、下载、重命名、删除、复制文件 URL、打开与图片预览。
+- **文件操作**：上传文件、新建文件夹、下载、重命名、删除、复制文件 URL、打开；图片悬浮即可预览。
 - **拖拽**：从系统或 VS Code 资源管理器拖入文件即可上传到目标 Bucket/文件夹；从 Cube OSS 视图拖出文件/文件夹可下载到本地或其他应用。
 - **上传策略**：可选择保留原文件名或使用 UUID 随机名；可开启自动将常见图片格式（jpg/jpeg/png/gif/tif/bmp）转为 WebP（格式白名单可配置）。
 - **代码中的文件引用**：在文本里识别 `<API URL>/files/<bucket>/<key>` 形式的链接，提供路径补全、跳转到远端文件、可点击链接、悬停查看文件信息与无效引用诊断。自定义引用正则可通过 `cube-oss.references.patterns` 添加。
@@ -38,7 +38,7 @@ Manage your Cube OSS in your code.
 | `Cube: Refresh`                                       | 刷新文件树                                  |
 | `Cube: Upload Files...` / `New Folder...`             | 上传文件、新建文件夹                        |
 | `Cube: Download` / `Rename` / `Delete`                | 文件管理（树中 `F2` 重命名、`Delete` 删除） |
-| `Cube: Copy File URL` / `Open File` / `Preview Image` | 复制链接、打开、图片预览                    |
+| `Cube: Copy File URL` / `Open File`                   | 复制链接、打开（图片悬浮预览）              |
 | `Cube: Use Random File Name` / `Keep File Name`       | 切换上传时是否使用 UUID 文件名              |
 | `Cube: Convert to WebP` / `Keep Original Format`      | 切换上传时是否转换图片格式                  |
 | `Cube: More Settings...`                              | 打开扩展设置                                |
