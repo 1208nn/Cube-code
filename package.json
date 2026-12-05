@@ -367,7 +367,7 @@
             "title": "%walkthrough.step.reference.title%",
             "description": "%walkthrough.step.reference.description%",
             "media": {
-              "image": "media/cube.svg",
+              "svg": "media/cube.svg",
               "altText": "Cube OSS"
             }
           }
