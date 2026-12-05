@@ -412,5 +412,5 @@
   "engines": {
     "vscode": "^1.146.0"
   },
-  "icon": "media/logo.png"
+  "icon": "media/icon.png"
 }
