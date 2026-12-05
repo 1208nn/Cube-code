@@ -1,6 +1,6 @@
 {
   "displayName": "精弘立方存储",
-  "description": "在你的代码中管理 Cube OSS。",
+  "description": "在你的 code 中管理 Cube OSS。",
   "config.apiUrl": "Cube OSS 后端地址。",
   "config.downloadDirectory": "默认下载目录。",
   "config.webpConvertible": "开启 WebP 转换时，仅这些扩展名的图片会被转换。",
