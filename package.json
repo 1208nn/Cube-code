@@ -331,7 +331,7 @@
             "title": "%walkthrough.step.apiUrl.title%",
             "description": "%walkthrough.step.apiUrl.description%",
             "media": {
-              "image": "media/cube.svg",
+              "svg": "media/cube.svg",
               "altText": "Cube OSS"
             },
             "completionEvents": [
@@ -343,7 +343,7 @@
             "title": "%walkthrough.step.apiKey.title%",
             "description": "%walkthrough.step.apiKey.description%",
             "media": {
-              "image": "media/cube.svg",
+              "svg": "media/cube.svg",
               "altText": "Cube OSS"
             },
             "completionEvents": [
@@ -355,7 +355,7 @@
             "title": "%walkthrough.step.upload.title%",
             "description": "%walkthrough.step.upload.description%",
             "media": {
-              "image": "media/cube.svg",
+              "svg": "media/cube.svg",
               "altText": "Cube OSS"
             },
             "completionEvents": [
