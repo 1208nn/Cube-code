@@ -1,5 +1,9 @@
 # cube-oss-code
 
+<p align="center">
+  <img src="media/logo.png" alt="Cube OSS logo" width="160" />
+</p>
+
 [![Version](https://img.shields.io/github/package-json/v/1208nn/Cube-code.svg)](package.json)
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/Shy.cube-oss.svg)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
 [![Cube-code Release](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml/badge.svg)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
