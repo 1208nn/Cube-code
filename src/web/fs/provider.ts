@@ -1,17 +1,16 @@
 import * as vscode from "vscode";
 import { ApiError, CubeClient, FileMeta } from "../api";
 
+// #region Helpers
 interface ParsedUri {
   bucket: string;
   key: string;
 }
 
-function parseUri(uri: vscode.Uri): ParsedUri {
-  return {
-    bucket: decodeURIComponent(uri.authority),
-    key: decodeURIComponent(uri.path.replace(/^\//, "")),
-  };
-}
+const parseUri = (uri: vscode.Uri): ParsedUri => ({
+  bucket: decodeURIComponent(uri.authority),
+  key: decodeURIComponent(uri.path.replace(/^\//, "")),
+});
 
 function parentLocation(key: string): string {
   const idx = key.lastIndexOf("/");
@@ -31,11 +30,10 @@ const DIR_STAT: vscode.FileStat = {
   size: 0,
 };
 
-/**
- * FileSystemProvider for `cube://{bucket}/{object_key}` URIs.
- * Opening a file reads it through the public file URL; saving re-uploads it.
- * Folder deletion/rename/creation are not supported by the backend API.
- */
+// `cube://{bucket}/{key}`: reads use the public URL, saves re-upload.
+// The backend has no folder create/rename/delete APIs.
+// #endregion
+
 export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   private readonly _onDidChangeFile = new vscode.EventEmitter<
     vscode.FileChangeEvent[]
@@ -44,10 +42,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   private readonly dirCache = new Map<string, FileMeta[]>();
 
-  // Saves are deferred: writeFile caches the new content and returns success
-  // immediately, then kicks off the real upload in the background. The only
-  // user prompt happens *during* that upload, if the backend reports the
-  // object already exists.
+  // writeFile returns immediately and uploads in the background; an overwrite
+  // prompt, if needed, happens during that upload.
   private readonly pendingWrites = new Map<
     string,
     { uri: vscode.Uri; content: Uint8Array }
@@ -58,18 +54,13 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     private readonly onMutated: (bucket: string, location: string) => void,
   ) {}
 
-  /** Register internal cleanup; push the returned Disposable into subscriptions. */
   register(): vscode.Disposable {
-    // When a cube file's editor is closed, discard any pending draft so an
-    // in-flight upload for that file is aborted.
+    // Closing the editor discards an unconfirmed draft.
     return vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (doc.uri.scheme === "cube") {
-        this.cancelPending(doc.uri);
-      }
+      if (doc.uri.scheme === "cube") this.cancelPending(doc.uri);
     });
   }
 
-  /** Discard the pending draft for a uri (e.g. when its editor is closed). */
   cancelPending(uri: vscode.Uri): void {
     this.pendingWrites.delete(uri.toString());
   }
@@ -103,18 +94,15 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this.onMutated(bucket, location);
   }
 
+  // #region Read
   async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
     const { bucket, key } = parseUri(uri);
-    if (!bucket) {
-      return DIR_STAT;
-    }
+    if (!bucket) return DIR_STAT;
     if (!key || key.endsWith("/")) {
-      // Bucket root or explicit directory: verify it exists.
       if (!key) {
         const buckets = await this.client.listBuckets();
-        if (!buckets.includes(bucket)) {
+        if (!buckets.includes(bucket))
           throw vscode.FileSystemError.FileNotFound(uri);
-        }
         return DIR_STAT;
       }
       await this.listFilesCached(bucket, key.replace(/\/$/, ""));
@@ -125,17 +113,12 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       ms.find((m) => m.object_key === key || m.name === baseName(key));
     let meta = findMeta(await this.listFilesCached(bucket, location));
     if (!meta) {
-      // Uploads done elsewhere (upload command / drag-drop / rename) only
-      // invalidate the tree cache, not this provider's — re-fetch once on miss.
+      // Other commands invalidate the tree cache, not ours — retry once.
       this.dirCache.delete(`${bucket}::${location}`);
       meta = findMeta(await this.listFilesCached(bucket, location));
     }
-    if (!meta) {
-      throw vscode.FileSystemError.FileNotFound(uri);
-    }
-    if (meta.type === "dir") {
-      return DIR_STAT;
-    }
+    if (!meta) throw vscode.FileSystemError.FileNotFound(uri);
+    if (meta.type === "dir") return DIR_STAT;
     return {
       type: vscode.FileType.File,
       ctime: 0,
@@ -155,21 +138,22 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   async readFile(uri: vscode.Uri): Promise<Uint8Array> {
     const { bucket, key } = parseUri(uri);
-    if (!key || key.endsWith("/")) {
+    if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    }
     return this.client.download(bucket, key);
   }
 
+  // #endregion
+
+  // #region Write
   async writeFile(
     uri: vscode.Uri,
     content: Uint8Array,
     _options: { create: boolean; overwrite: boolean },
   ): Promise<void> {
     const { key } = parseUri(uri);
-    if (!key || key.endsWith("/")) {
+    if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    }
     const pendingKey = uri.toString();
     this.pendingWrites.set(pendingKey, { uri, content });
     void this.flushPending(pendingKey);
@@ -177,19 +161,14 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   private async flushPending(pendingKey: string): Promise<void> {
     const entry = this.pendingWrites.get(pendingKey);
-    if (!entry) {
-      return;
-    }
+    if (!entry) return;
     const { bucket, key: objKey } = parseUri(entry.uri);
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
-    // Always read content from the map so that a newer save that arrived while
-    // an async modal was open is used instead of the stale snapshot.
+    // Re-read the map so a save during the modal isn't lost.
     const uploadLatest = () => {
       const latest = this.pendingWrites.get(pendingKey);
-      if (!latest) {
-        return Promise.resolve();
-      }
+      if (!latest) return Promise.resolve();
       return this.client.upload(bucket, location, fileName, latest.content, {
         convertWebp: false,
         useUuid: false,
@@ -199,7 +178,6 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       await uploadLatest();
     } catch (e) {
       if (e instanceof ApiError && /已存在|exists/i.test(e.message)) {
-        // Ask the user to force an overwrite (delete then re-upload).
         const overwriteLabel = vscode.l10n.t("Force Overwrite");
         const choice = await vscode.window.showInformationMessage(
           vscode.l10n.t(
@@ -210,10 +188,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           overwriteLabel,
           vscode.l10n.t("Cancel"),
         );
-        // The editor may have been closed while the prompt was showing.
-        if (!this.pendingWrites.has(pendingKey)) {
-          return;
-        }
+        if (!this.pendingWrites.has(pendingKey)) return;
         if (choice === overwriteLabel) {
           await this.client.delete(bucket, objKey);
           await uploadLatest();
@@ -225,13 +200,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           );
           return;
         }
-      } else {
-        throw e;
-      }
+      } else throw e;
     }
-    // A confirmed/in-progress upload always completes, even if the editor was
-    // closed while it was running — so we never abort it here. (The only thing
-    // close cancels is an *unconfirmed* overwrite prompt, handled above.)
+    // An in-progress upload completes even if the editor closes; closing only
+    // cancels an unconfirmed overwrite prompt (handled above).
     this.pendingWrites.delete(pendingKey);
     this.touch(bucket, location);
     this._onDidChangeFile.fire([
@@ -242,6 +214,9 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     );
   }
 
+  // #endregion
+
+  // #region Mutations
   async delete(
     uri: vscode.Uri,
     _options: { recursive: boolean },
@@ -274,4 +249,5 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       vscode.l10n.t("Renaming is not supported by Cube OSS"),
     );
   }
+  // #endregion
 }

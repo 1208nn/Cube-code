@@ -16,6 +16,7 @@
   "scripts": {
     "check-types": "tsc --noEmit",
     "compile-web": "pnpm run check-types && pnpm run lint && node esbuild.js",
+    "format": "prettier --write .",
     "lint": "eslint src",
     "package-web": "pnpm run check-types && pnpm run lint && node esbuild.js --production",
     "run-in-browser": "vscode-test-web --browserType=chromium --extensionDevelopmentPath=. .",
@@ -161,6 +162,14 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "%config.useUuid%"
+        },
+        "cube-oss.references.patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "%config.references.patterns%"
         }
       }
     },
@@ -299,7 +308,10 @@
       }
     ]
   },
-  "activationEvents": [],
+  "activationEvents": [
+    "onFileSystem:file",
+    "onFileSystem:cube"
+  ],
   "prettier": {
     "plugins": [
       "prettier-plugin-packagejson"

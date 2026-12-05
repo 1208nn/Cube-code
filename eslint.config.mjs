@@ -24,7 +24,7 @@ export default [
         },
       ],
 
-      curly: "warn",
+      curly: ["warn", "multi-or-nest"],
       eqeqeq: "warn",
       "no-throw-literal": "warn",
       semi: "warn",

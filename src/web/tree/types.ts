@@ -8,9 +8,7 @@ export type CubeNode =
 
 /** Object key for a node (files/dirs). Dir keys end with '/'. */
 export function nodeKey(node: CubeNode): string {
-  if (node.kind === "bucket") {
-    return "";
-  }
+  if (node.kind === "bucket") return "";
   return node.path;
 }
 
@@ -20,9 +18,7 @@ export function nodeUri(node: CubeNode): vscode.Uri {
 }
 
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
+  if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
   let size = bytes / 1024;
   let i = 0;

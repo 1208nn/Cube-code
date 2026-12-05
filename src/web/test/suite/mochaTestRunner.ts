@@ -6,20 +6,16 @@ mocha.setup({
   reporter: undefined,
 });
 
-export function run(): Promise<void> {
-  return new Promise((c, e) => {
+export const run = (): Promise<void> =>
+  new Promise((c, e) => {
     try {
       // Run the mocha test
       mocha.run((failures) => {
-        if (failures > 0) {
-          e(new Error(`${failures} tests failed.`));
-        } else {
-          c();
-        }
+        if (failures > 0) e(new Error(`${failures} tests failed.`));
+        else c();
       });
     } catch (err) {
       console.error(err);
       e(err);
     }
   });
-}

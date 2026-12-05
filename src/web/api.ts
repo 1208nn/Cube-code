@@ -50,17 +50,13 @@ export class CubeClient {
 
   private baseUrl(): string {
     const url = this.getApiUrl().trim();
-    if (!url) {
-      throw new ConfigError();
-    }
+    if (!url) throw new ConfigError();
     return url.endsWith("/") ? url : url + "/";
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const key = await this.getKey();
-    if (!key) {
-      throw new AuthError();
-    }
+    if (!key) throw new AuthError();
     const headers = new Headers(init?.headers);
     headers.set("Key", key);
 
@@ -75,9 +71,7 @@ export class CubeClient {
         ),
       );
     }
-    if (resp.status === 401 || resp.status === 403) {
-      throw new AuthError();
-    }
+    if (resp.status === 401 || resp.status === 403) throw new AuthError();
     const wrap = (await resp.json()) as CommonRespWrap<T>;
     if (wrap.code !== OK_CODE) {
       throw new ApiError(
@@ -124,7 +118,6 @@ export class CubeClient {
     await this.request<unknown>("api/delete", { method: "DELETE", body: form });
   }
 
-  /** Percent-encode each path segment of an object key. */
   private encodedPath(objectKey: string): string {
     return objectKey.split("/").map(encodeURIComponent).join("/");
   }
@@ -139,7 +132,6 @@ export class CubeClient {
     return `${this.baseUrl()}thumbnails/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
 
-  /** Fetch raw bytes of an object via its public file URL. */
   async download(bucket: string, objectKey: string): Promise<Uint8Array> {
     let resp: Response;
     try {

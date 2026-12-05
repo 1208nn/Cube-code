@@ -21,9 +21,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   }
 
   invalidate(bucket: string, location: string): void {
-    // Clear the target location and every ancestor up to the bucket root so
-    // that parent directories also re-fetch their children list — otherwise a
-    // stale parent cache hides the newly uploaded file in the tree view.
+    // Clear ancestors too, or stale parents hide new files in the tree.
     this.cache.delete(`${bucket}::${location}`);
     let ancestor = location;
     while (ancestor.includes("/")) {
@@ -35,16 +33,12 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   }
 
   async getChildren(node?: CubeNode): Promise<CubeNode[]> {
-    if (!(await this.hasApiKey())) {
-      return [];
-    }
+    if (!(await this.hasApiKey())) return [];
     if (!node) {
       const buckets = await this.client.listBuckets();
       return buckets.map((bucket) => ({ kind: "bucket", bucket }));
     }
-    if (node.kind === "file") {
-      return [];
-    }
+    if (node.kind === "file") return [];
     const location = node.kind === "bucket" ? "" : node.path.replace(/\/$/, "");
     const metas = await this.listFilesCached(node.bucket, location);
     return metas.map((meta) => this.metaToNode(node.bucket, location, meta));
@@ -112,9 +106,8 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
         item.contextValue = isImage ? "image" : "file";
         item.iconPath = new vscode.ThemeIcon(isImage ? "file-media" : "file");
         item.resourceUri = nodeUri(node);
-        if (node.meta.size !== undefined) {
+        if (node.meta.size !== undefined)
           item.description = formatSize(node.meta.size);
-        }
         if (node.meta.last_modified) {
           item.tooltip = `${node.meta.name}\n${vscode.l10n.t(
             "Modified: {0}",

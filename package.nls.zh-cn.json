@@ -6,6 +6,7 @@
   "config.webpConvertible": "开启 WebP 转换时，仅这些扩展名的图片会被转换。",
   "config.convertWebp": "开启后，上传时白名单内的图片会转换为 WebP。",
   "config.useUuid": "开启后，上传文件会使用 UUID 重命名。",
+  "config.references.patterns": "用于识别 Cube OSS 文件引用的额外正则表达式，会附加到默认公网地址匹配之后。每个表达式需用命名分组 (?<bucket>...) 和 (?<key>...) 捕获路径。悬停预览远程图片需要 HTTPS 的 API 地址。",
   "view.explorer": "资源管理器",
   "viewsWelcome": "连接你的 Cube OSS 后端。\n[设置 API 地址](command:cube.setApiUrl)\n[设置 API Key](command:cube.setApiKey)",
   "command.setApiKey": "设置 API Key",
