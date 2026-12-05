@@ -158,6 +158,32 @@ export function registerCompletionProvider(
   );
 }
 
+/**
+ * DocumentLinks make Ctrl+Click open the cube editor instead of the public
+ * URL in a browser: VS Code's built-in URL detection (selector {language:"*"})
+ * follows links externally even when a DefinitionProvider answers, but a
+ * more-specific DocumentLinkProvider's links replace overlapping built-in
+ * links (LinksList._union).
+ */
+export function registerDocumentLinkProvider(
+  selector: vscode.DocumentSelector,
+): vscode.Disposable {
+  return vscode.languages.registerDocumentLinkProvider(selector, {
+    provideDocumentLinks(document) {
+      return extractRefs(document.getText(), getMatchers().matchers).map(
+        (ref) =>
+          new vscode.DocumentLink(
+            new vscode.Range(
+              document.positionAt(ref.index),
+              document.positionAt(ref.index + ref.length),
+            ),
+            cubeUri(ref.bucket, ref.key),
+          ),
+      );
+    },
+  });
+}
+
 export function registerDefinitionProvider(
   selector: vscode.DocumentSelector,
 ): vscode.Disposable {

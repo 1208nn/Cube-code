@@ -328,7 +328,8 @@
     "onLanguage:json",
     "onLanguage:yaml",
     "onLanguage:javascript",
-    "onLanguage:typescript"
+    "onLanguage:typescript",
+    "onFileSystem:cube"
   ],
   "prettier": {
     "plugins": [
