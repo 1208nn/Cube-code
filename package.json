@@ -308,7 +308,7 @@
     ]
   },
   "activationEvents": [
-    "onStartupFinished",
+    "onFileSystem:file",
     "onFileSystem:cube"
   ],
   "prettier": {
