@@ -34,7 +34,11 @@ export function documentSelector(): vscode.DocumentSelector {
  * instead of being misinterpreted; the provider's parseUri decodes them back.
  */
 export function cubeUri(bucket: string, key: string): vscode.Uri {
-  return vscode.Uri.from({ scheme: "cube", authority: bucket, path: `/${key}` });
+  return vscode.Uri.from({
+    scheme: "cube",
+    authority: bucket,
+    path: `/${key}`,
+  });
 }
 
 function getMatchers() {
