@@ -46,7 +46,9 @@ export function buildMatchers(
   apiUrl: string,
   patterns: string[],
 ): { matchers: RefMatcher[]; errors: string[] } {
-  const matchers = [buildDefaultPattern(apiUrl)];
+  // Without an apiUrl there is no public URL to recognize; the unanchored
+  // "files/..." pattern would hijack unrelated links in every document.
+  const matchers = apiUrl.trim() ? [buildDefaultPattern(apiUrl)] : [];
   const errors: string[] = [];
   for (const pattern of patterns) {
     try {
