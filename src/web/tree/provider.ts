@@ -118,7 +118,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
           tooltip.appendMarkdown("\n\n![");
           tooltip.appendText(node.meta.name);
           tooltip.appendMarkdown(
-            `](<${this.client.thumbnailUrl(node.bucket, nodeKey(node))}|width=240>)`,
+            `](<${this.client.thumbnailUrl(node.bucket, nodeKey(node))}|width=250>)`,
           );
         }
         item.tooltip = tooltip;
