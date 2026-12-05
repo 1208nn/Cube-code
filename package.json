@@ -162,21 +162,6 @@
           "default": false,
           "markdownDescription": "%config.useUuid%"
         },
-        "cube-oss.references.languages": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "markdown",
-            "html",
-            "json",
-            "yaml",
-            "javascript",
-            "typescript"
-          ],
-          "markdownDescription": "%config.references.languages%"
-        },
         "cube-oss.references.patterns": {
           "type": "array",
           "items": {
@@ -323,12 +308,7 @@
     ]
   },
   "activationEvents": [
-    "onLanguage:markdown",
-    "onLanguage:html",
-    "onLanguage:json",
-    "onLanguage:yaml",
-    "onLanguage:javascript",
-    "onLanguage:typescript",
+    "onStartupFinished",
     "onFileSystem:cube"
   ],
   "prettier": {

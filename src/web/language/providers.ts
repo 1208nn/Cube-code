@@ -3,29 +3,26 @@ import { AuthError, ConfigError, CubeClient } from "../api";
 import { formatSize } from "../tree/types";
 import { buildMatchers, CubeRef, extractRefs } from "./scanner";
 
-export const DEFAULT_LANGUAGES = [
-  "markdown",
-  "html",
-  "json",
-  "yaml",
-  "javascript",
-  "typescript",
-];
-
 export interface LanguageDeps {
   client: CubeClient;
 }
 
 /**
- * Selector for enabled languages, restricted to scheme "file" so we never
- * touch virtual/untitled documents (their content isn't in the workspace and
- * cube refs there would produce diagnostics we can't meaningfully keep).
+ * Upper bound on document size for the language features. Scanning is a
+ * regex pass over the whole text (O(doc)), so skip huge documents to keep
+ * hover/definition/links responsive.
+ */
+export const MAX_DOCUMENT_CHARS = 500_000;
+
+/**
+ * Targets every file-scheme document, regardless of language: scanning is
+ * regex-based (buildMatchers/extractRefs), so it is language-independent.
+ * Restricting to scheme "file" means we never touch virtual/untitled
+ * documents (their content isn't in the workspace and cube refs there would
+ * produce diagnostics we can't meaningfully keep).
  */
 export function documentSelector(): vscode.DocumentSelector {
-  const languages = vscode.workspace
-    .getConfiguration("cube-oss")
-    .get<string[]>("references.languages", DEFAULT_LANGUAGES);
-  return languages.map((language) => ({ language, scheme: "file" }));
+  return [{ scheme: "file" }];
 }
 
 /**
@@ -58,6 +55,9 @@ function refAt(
   document: vscode.TextDocument,
   position: vscode.Position,
 ): CubeRef | undefined {
+  if (document.getText().length > MAX_DOCUMENT_CHARS) {
+    return undefined;
+  }
   const offset = document.offsetAt(position);
   return extractRefs(document.getText(), getMatchers().matchers).find(
     (ref) => ref.index <= offset && offset <= ref.index + ref.length,
@@ -174,6 +174,11 @@ export function registerDocumentLinkProvider(
 ): vscode.Disposable {
   return vscode.languages.registerDocumentLinkProvider(selector, {
     provideDocumentLinks(document) {
+      // Skip huge documents: the regex scan is O(doc) and this runs on every
+      // render of the links list.
+      if (document.getText().length > MAX_DOCUMENT_CHARS) {
+        return undefined;
+      }
       return extractRefs(document.getText(), getMatchers().matchers).map(
         (ref) =>
           new vscode.DocumentLink(

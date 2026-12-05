@@ -3,6 +3,7 @@ import { CubeClient } from "../api";
 import {
   documentSelector,
   LanguageDeps,
+  MAX_DOCUMENT_CHARS,
   registerCompletionProvider,
   registerDefinitionProvider,
   registerDocumentLinkProvider,
@@ -11,7 +12,6 @@ import {
 } from "./providers";
 
 const DEBOUNCE_MS = 400;
-const MAX_DOCUMENT_CHARS = 500_000;
 
 /**
  * Registers completion/definition/link/hover providers plus reference validation.

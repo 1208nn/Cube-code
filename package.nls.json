@@ -6,7 +6,6 @@
   "config.webpConvertible": "Only images with these extensions are converted when WebP conversion is enabled.",
   "config.convertWebp": "When enabled, whitelisted images are converted to WebP on upload.",
   "config.useUuid": "When enabled, uploaded files are renamed to a UUID.",
-  "config.references.languages": "Languages in which Cube OSS file references are recognized, completed and validated.",
   "config.references.patterns": "Extra regular expressions for recognizing Cube OSS file references, appended to the default public-URL matching. Each must capture the path in named groups (?<bucket>...) and (?<key>...). Hover previews of remote images require an HTTPS API URL.",
   "view.explorer": "Explorer",
   "viewsWelcome": "Connect your Cube OSS backend.\n[Set API URL](command:cube.setApiUrl)\n[Set API Key](command:cube.setApiKey)",
