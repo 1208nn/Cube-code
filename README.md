@@ -62,7 +62,7 @@ Manage your Cube OSS in your code.
 pn i
 pn compile-web      # 类型检查 + lint + esbuild 打包
 pn watch-web        # 开发模式监听
-pn test                 # 浏览器端测试（Chromium）
+pn test             # 浏览器端测试（Chromium）
 pn package-web      # 生产打包
 ```
 
