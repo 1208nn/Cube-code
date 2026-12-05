@@ -25,5 +25,15 @@
   "command.deleteFile": "Delete",
   "command.copyFileUrl": "Copy File URL",
   "command.openFile": "Open File",
-  "command.previewImage": "Preview Image"
+  "command.previewImage": "Preview Image",
+  "walkthrough.title": "Get Started with Cube OSS",
+  "walkthrough.description": "Connect your backend and start managing files from VS Code.",
+  "walkthrough.step.apiUrl.title": "Set the API URL",
+  "walkthrough.step.apiUrl.description": "Point the extension to your Cube OSS backend.\n[Set API URL](command:cube.setApiUrl)",
+  "walkthrough.step.apiKey.title": "Set the API Key",
+  "walkthrough.step.apiKey.description": "Authenticate with your backend.\n[Set API Key](command:cube.setApiKey)",
+  "walkthrough.step.upload.title": "Upload your first file",
+  "walkthrough.step.upload.description": "Upload a file from the Explorer, or drag files into the Cube OSS tree.\n[Upload Files](command:cube.uploadFile)",
+  "walkthrough.step.reference.title": "Reference files in code",
+  "walkthrough.step.reference.description": "Paste a Cube file URL into your code to get completion, hover details and Ctrl+Click navigation."
 }

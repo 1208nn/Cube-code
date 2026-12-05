@@ -25,5 +25,15 @@
   "command.deleteFile": "刪除",
   "command.copyFileUrl": "複製檔案網址",
   "command.openFile": "開啟檔案",
-  "command.previewImage": "預覽圖片"
+  "command.previewImage": "預覽圖片",
+  "walkthrough.title": "Cube OSS 入門",
+  "walkthrough.description": "連線後端，開始在 VS Code 中管理檔案。",
+  "walkthrough.step.apiUrl.title": "設定 API 位址",
+  "walkthrough.step.apiUrl.description": "將擴充功能指向你的 Cube OSS 後端。\n[設定 API 位址](command:cube.setApiUrl)",
+  "walkthrough.step.apiKey.title": "設定 API Key",
+  "walkthrough.step.apiKey.description": "使用 API Key 完成驗證。\n[設定 API Key](command:cube.setApiKey)",
+  "walkthrough.step.upload.title": "上傳第一個檔案",
+  "walkthrough.step.upload.description": "從檔案總管上傳檔案，或將檔案拖入 Cube OSS 樹狀結構。\n[上傳檔案](command:cube.uploadFile)",
+  "walkthrough.step.reference.title": "在程式碼中參照檔案",
+  "walkthrough.step.reference.description": "在程式碼中貼上 Cube 檔案網址，即可取得補全、滑鼠懸停資訊與 Ctrl+Click 跳轉。"
 }

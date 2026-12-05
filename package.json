@@ -319,6 +319,60 @@
         "contents": "%viewsWelcome%",
         "when": "!cube-oss.hasApiKey"
       }
+    ],
+    "walkthroughs": [
+      {
+        "id": "cube-oss.getting-started",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
+        "steps": [
+          {
+            "id": "apiUrl",
+            "title": "%walkthrough.step.apiUrl.title%",
+            "description": "%walkthrough.step.apiUrl.description%",
+            "media": {
+              "image": "media/cube.svg",
+              "altText": "Cube OSS"
+            },
+            "completionEvents": [
+              "onCommand:cube.setApiUrl"
+            ]
+          },
+          {
+            "id": "apiKey",
+            "title": "%walkthrough.step.apiKey.title%",
+            "description": "%walkthrough.step.apiKey.description%",
+            "media": {
+              "image": "media/cube.svg",
+              "altText": "Cube OSS"
+            },
+            "completionEvents": [
+              "onCommand:cube.setApiKey"
+            ]
+          },
+          {
+            "id": "upload",
+            "title": "%walkthrough.step.upload.title%",
+            "description": "%walkthrough.step.upload.description%",
+            "media": {
+              "image": "media/cube.svg",
+              "altText": "Cube OSS"
+            },
+            "completionEvents": [
+              "onCommand:cube.uploadFile"
+            ]
+          },
+          {
+            "id": "reference",
+            "title": "%walkthrough.step.reference.title%",
+            "description": "%walkthrough.step.reference.description%",
+            "media": {
+              "image": "media/cube.svg",
+              "altText": "Cube OSS"
+            }
+          }
+        ]
+      }
     ]
   },
   "activationEvents": [
