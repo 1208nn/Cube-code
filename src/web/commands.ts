@@ -13,8 +13,9 @@ import { uploadFiles } from "./upload";
 // #region Helpers
 type CommandFn = (...args: any[]) => unknown;
 
-function runSafely(fn: CommandFn): CommandFn {
-  return async (...args: any[]) => {
+const runSafely =
+  (fn: CommandFn): CommandFn =>
+  async (...args: any[]) => {
     try {
       return await fn(...args);
     } catch (e) {
@@ -45,7 +46,6 @@ function runSafely(fn: CommandFn): CommandFn {
       return undefined;
     }
   };
-}
 
 export interface CommandDeps {
   context: vscode.ExtensionContext;

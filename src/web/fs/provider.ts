@@ -7,12 +7,10 @@ interface ParsedUri {
   key: string;
 }
 
-function parseUri(uri: vscode.Uri): ParsedUri {
-  return {
-    bucket: decodeURIComponent(uri.authority),
-    key: decodeURIComponent(uri.path.replace(/^\//, "")),
-  };
-}
+const parseUri = (uri: vscode.Uri): ParsedUri => ({
+  bucket: decodeURIComponent(uri.authority),
+  key: decodeURIComponent(uri.path.replace(/^\//, "")),
+});
 
 function parentLocation(key: string): string {
   const idx = key.lastIndexOf("/");

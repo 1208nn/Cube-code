@@ -10,9 +10,8 @@ export interface RefMatcher {
   regex: RegExp;
 }
 
-export function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
+export const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function decode(value: string): string {
   try {

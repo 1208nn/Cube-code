@@ -2,11 +2,9 @@ import * as vscode from "vscode";
 
 const API_KEY_SECRET = "cube.apiKey";
 
-export async function getApiKey(
+export const getApiKey = async (
   context: vscode.ExtensionContext,
-): Promise<string | undefined> {
-  return context.secrets.get(API_KEY_SECRET);
-}
+): Promise<string | undefined> => context.secrets.get(API_KEY_SECRET);
 
 export async function setApiKey(
   context: vscode.ExtensionContext,
@@ -23,11 +21,8 @@ export async function clearApiKey(
   await updateContextKeys(context);
 }
 
-export function getApiUrl(): string {
-  return vscode.workspace
-    .getConfiguration("cube-oss")
-    .get<string>("apiUrl", "");
-}
+export const getApiUrl = (): string =>
+  vscode.workspace.getConfiguration("cube-oss").get<string>("apiUrl", "");
 
 // Drive view-title toggles via `when` context keys.
 export function syncToggleContextKeys(): void {

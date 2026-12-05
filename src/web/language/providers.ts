@@ -11,18 +11,17 @@ export interface LanguageDeps {
 export const MAX_DOCUMENT_CHARS = 500_000;
 
 // Regex scanning is language-independent; "file" excludes virtual/untitled docs.
-export function documentSelector(): vscode.DocumentSelector {
-  return [{ scheme: "file" }];
-}
+export const documentSelector = (): vscode.DocumentSelector => [
+  { scheme: "file" },
+];
 
 // Uri.from encodes `#`, `?` and `/` in keys; Uri.parse would misread them as syntax.
-export function cubeUri(bucket: string, key: string): vscode.Uri {
-  return vscode.Uri.from({
+export const cubeUri = (bucket: string, key: string): vscode.Uri =>
+  vscode.Uri.from({
     scheme: "cube",
     authority: bucket,
     path: `/${key}`,
   });
-}
 
 // #region Ref scanning
 function getMatchers() {
@@ -71,11 +70,11 @@ function refPrefix(lineText: string): RefPrefix | undefined {
 // #endregion
 
 // #region Providers
-export function registerCompletionProvider(
+export const registerCompletionProvider = (
   deps: LanguageDeps,
   selector: vscode.DocumentSelector,
-): vscode.Disposable {
-  return vscode.languages.registerCompletionItemProvider(
+): vscode.Disposable =>
+  vscode.languages.registerCompletionItemProvider(
     selector,
     {
       async provideCompletionItems(document, position) {
@@ -123,15 +122,14 @@ export function registerCompletionProvider(
     "/",
     ".",
   );
-}
 
 // Ctrl+Click must open the cube editor, not the public URL in a browser.
 // Built-in URL detection wins over DefinitionProvider, but a more-specific
 // DocumentLinkProvider replaces overlapping built-in links (LinksList._union).
-export function registerDocumentLinkProvider(
+export const registerDocumentLinkProvider = (
   selector: vscode.DocumentSelector,
-): vscode.Disposable {
-  return vscode.languages.registerDocumentLinkProvider(selector, {
+): vscode.Disposable =>
+  vscode.languages.registerDocumentLinkProvider(selector, {
     provideDocumentLinks(document) {
       if (document.getText().length > MAX_DOCUMENT_CHARS) return undefined;
       return extractRefs(document.getText(), getMatchers()).map(
@@ -146,12 +144,11 @@ export function registerDocumentLinkProvider(
       );
     },
   });
-}
 
-export function registerDefinitionProvider(
+export const registerDefinitionProvider = (
   selector: vscode.DocumentSelector,
-): vscode.Disposable {
-  return vscode.languages.registerDefinitionProvider(selector, {
+): vscode.Disposable =>
+  vscode.languages.registerDefinitionProvider(selector, {
     provideDefinition(document, position) {
       const ref = refAt(document, position);
       if (!ref) return undefined;
@@ -161,13 +158,12 @@ export function registerDefinitionProvider(
       );
     },
   });
-}
 
-export function registerHoverProvider(
+export const registerHoverProvider = (
   deps: LanguageDeps,
   selector: vscode.DocumentSelector,
-): vscode.Disposable {
-  return vscode.languages.registerHoverProvider(selector, {
+): vscode.Disposable =>
+  vscode.languages.registerHoverProvider(selector, {
     async provideHover(document, position) {
       const ref = refAt(document, position);
       if (!ref) return undefined;
@@ -200,18 +196,14 @@ export function registerHoverProvider(
       return { contents: [md] };
     },
   });
-}
 
 // #endregion
 
 // #region Validation
-function isSilentError(e: unknown): boolean {
-  return (
-    e instanceof AuthError ||
-    e instanceof ConfigError ||
-    (e instanceof vscode.FileSystemError && e.code === "Unavailable")
-  );
-}
+const isSilentError = (e: unknown): boolean =>
+  e instanceof AuthError ||
+  e instanceof ConfigError ||
+  (e instanceof vscode.FileSystemError && e.code === "Unavailable");
 
 export async function validateDocument(
   collection: vscode.DiagnosticCollection,

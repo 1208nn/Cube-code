@@ -6,8 +6,8 @@ mocha.setup({
   reporter: undefined,
 });
 
-export function run(): Promise<void> {
-  return new Promise((c, e) => {
+export const run = (): Promise<void> =>
+  new Promise((c, e) => {
     try {
       // Run the mocha test
       mocha.run((failures) => {
@@ -19,4 +19,3 @@ export function run(): Promise<void> {
       e(err);
     }
   });
-}
