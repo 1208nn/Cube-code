@@ -7,6 +7,9 @@ settings:
 importers:
   .:
     devDependencies:
+      "@esbuild-plugins/node-globals-polyfill":
+        specifier: ^0.2.3
+        version: 0.2.3(esbuild@0.28.2)
       "@types/assert":
         specifier: ^1.5.11
         version: 1.5.11
@@ -68,6 +71,14 @@ packages:
       {
         integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==,
       }
+
+  "@esbuild-plugins/node-globals-polyfill@0.2.3":
+    resolution:
+      {
+        integrity: sha512-r3MIryXDeXDOZh7ih1l/yE9ZLORCd5e8vWg02azWRGj5SPTuoh69A2AIyn0Z31V/kHBfZ4HgWJ+OK3GTTwLmnw==,
+      }
+    peerDependencies:
+      esbuild: "*"
 
   "@esbuild/aix-ppc64@0.28.2":
     resolution:
@@ -3233,6 +3244,10 @@ snapshots:
     dependencies:
       hashery: 1.5.1
       keyv: 5.6.0
+
+  "@esbuild-plugins/node-globals-polyfill@0.2.3(esbuild@0.28.2)":
+    dependencies:
+      esbuild: 0.28.2
 
   "@esbuild/aix-ppc64@0.28.2":
     optional: true

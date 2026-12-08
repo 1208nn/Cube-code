@@ -1,6 +1,7 @@
 const esbuild = require("esbuild");
 const glob = require("glob");
 const path = require("path");
+const polyfill = require("@esbuild-plugins/node-globals-polyfill");
 
 const production = process.argv.includes("--production");
 const watch = process.argv.includes("--watch");
@@ -39,9 +40,7 @@ const testBundlePlugin = {
   name: "testBundlePlugin",
   setup(build) {
     build.onResolve({ filter: /[\/\\]extensionTests\.ts$/ }, (args) => {
-      if (args.kind === "entry-point") {
-        return { path: path.resolve(args.path) };
-      }
+      if (args.kind === "entry-point") return { path: path.resolve(args.path) };
     });
     build.onLoad({ filter: /[\/\\]extensionTests\.ts$/ }, async (args) => {
       const testsRoot = path.join(__dirname, "src/web/test/suite");
@@ -81,13 +80,16 @@ async function main() {
     },
 
     plugins: [
+      polyfill.NodeGlobalsPolyfillPlugin({
+        process: true,
+        buffer: true,
+      }),
       testBundlePlugin,
       esbuildProblemMatcherPlugin /* add to the end of plugins array */,
     ],
   });
-  if (watch) {
-    await ctx.watch();
-  } else {
+  if (watch) await ctx.watch();
+  else {
     await ctx.rebuild();
     await ctx.dispose();
   }
