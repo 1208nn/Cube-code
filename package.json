@@ -146,6 +146,16 @@
         "icon": "$(link)"
       },
       {
+        "command": "cube.copyRelativePathWithBucket",
+        "title": "%command.copyRelativePathWithBucket%",
+        "category": "Cube"
+      },
+      {
+        "command": "cube.copyRelativePathWithoutBucket",
+        "title": "%command.copyRelativePathWithoutBucket%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.openFile",
         "title": "%command.openFile%",
         "category": "Cube"
@@ -309,6 +319,16 @@
         },
         {
           "command": "cube.copyFileUrl",
+          "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
+          "group": "2_action"
+        },
+        {
+          "command": "cube.copyRelativePathWithBucket",
+          "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
+          "group": "2_action"
+        },
+        {
+          "command": "cube.copyRelativePathWithoutBucket",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
           "group": "2_action"
         },

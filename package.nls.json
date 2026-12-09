@@ -29,6 +29,8 @@
   "command.renameFile": "Rename",
   "command.deleteFile": "Delete",
   "command.copyFileUrl": "Copy File URL",
+  "command.copyRelativePathWithBucket": "Copy Relative Path (with Bucket)",
+  "command.copyRelativePathWithoutBucket": "Copy Relative Path (without Bucket)",
   "command.openFile": "Open File",
   "walkthrough.title": "Get Started with Cube OSS",
   "walkthrough.description": "Connect your backend and start managing files from VS Code.",

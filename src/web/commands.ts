@@ -211,6 +211,42 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     tree.refresh();
   };
 
+  // Clipboard first; on failure (web contexts can block the Clipboard API)
+  // fall back to an input box so the user can copy manually.
+  const writeTextToClipboard = async (
+    text: string,
+    fallbackTitle: string,
+  ): Promise<boolean> => {
+    try {
+      await vscode.env.clipboard.writeText(text);
+      return true;
+    } catch {
+      await vscode.window.showInputBox({
+        title: fallbackTitle,
+        value: text,
+        prompt: vscode.l10n.t("Press Ctrl/Cmd+C to copy the text below"),
+      });
+      return false;
+    }
+  };
+
+  const copyRelativePath =
+    (withBucket: boolean): CommandFn =>
+    async (node: CubeNode, nodes?: readonly CubeNode[]) => {
+      const targets = selectedFileNodes(node, nodes);
+      if (!targets.length) return;
+      const ok = await writeTextToClipboard(
+        targets
+          .map((t) => (withBucket ? `${t.bucket}/${nodeKey(t)}` : nodeKey(t)))
+          .join("\n"),
+        vscode.l10n.t("Cube: Copy relative path (copy manually)"),
+      );
+      if (ok)
+        await vscode.window.showInformationMessage(
+          vscode.l10n.t("Cube: Copied {0} relative path(s).", targets.length),
+        );
+    };
+
   return [
     // #region Config & settings
     reg("cube.setApiKey", async () => {
@@ -571,27 +607,24 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         const urls = targets
           .map((t) => client.fileUrl(t.bucket, nodeKey(t)))
           .join("\n");
-        try {
-          await vscode.env.clipboard.writeText(urls);
-        } catch {
-          // Clipboard API can be blocked in web contexts; let the user copy manually.
-          await vscode.window.showInputBox({
-            title: vscode.l10n.t(
-              "Cube: Copy {0} file URLs (copy manually)",
-              targets.length,
-            ),
-            value: urls,
-            prompt: vscode.l10n.t("Press Ctrl/Cmd+C to copy the URLs below"),
-          });
-          return;
-        }
-        await vscode.window.showInformationMessage(
-          targets.length > 1
-            ? vscode.l10n.t("Cube: Copied {0} file URLs.", targets.length)
-            : vscode.l10n.t("Cube: File URL copied to clipboard."),
+        const ok = await writeTextToClipboard(
+          urls,
+          vscode.l10n.t(
+            "Cube: Copy {0} file URLs (copy manually)",
+            targets.length,
+          ),
         );
+        if (ok)
+          await vscode.window.showInformationMessage(
+            targets.length > 1
+              ? vscode.l10n.t("Cube: Copied {0} file URLs.", targets.length)
+              : vscode.l10n.t("Cube: File URL copied to clipboard."),
+          );
       },
     ),
+
+    reg("cube.copyRelativePathWithBucket", copyRelativePath(true)),
+    reg("cube.copyRelativePathWithoutBucket", copyRelativePath(false)),
 
     reg("cube.openFile", async (node: CubeNode) => {
       if (node?.kind !== "file") return;

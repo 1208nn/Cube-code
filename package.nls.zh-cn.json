@@ -29,6 +29,8 @@
   "command.renameFile": "重命名",
   "command.deleteFile": "删除",
   "command.copyFileUrl": "复制文件地址",
+  "command.copyRelativePathWithBucket": "复制相对路径（含 Bucket）",
+  "command.copyRelativePathWithoutBucket": "复制相对路径（不含 Bucket）",
   "command.openFile": "打开文件",
   "walkthrough.title": "Cube OSS 入门",
   "walkthrough.description": "连接后端，开始在 VS Code 中管理文件。",
