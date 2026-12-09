@@ -10,7 +10,12 @@ import { CubeNode, nodeKey, nodeUri } from "./tree";
 import { CubeTreeProvider } from "./tree";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { uploadFiles } from "./upload";
-import { abortSignal, withFileProgress, withTransfer } from "./util";
+import {
+  abortSignal,
+  parentLocation,
+  withFileProgress,
+  withTransfer,
+} from "./util";
 
 // #region Helpers
 type CommandFn = (...args: any[]) => unknown;
@@ -375,9 +380,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         const t = targets[0];
         const oldKey = nodeKey(t);
         const oldName = t.meta.name;
-        const location = oldKey.includes("/")
-          ? oldKey.slice(0, oldKey.lastIndexOf("/"))
-          : "";
+        const location = parentLocation(oldKey);
 
         const newName = await vscode.window.showInputBox({
           title: vscode.l10n.t("Cube: Rename"),
@@ -456,9 +459,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
               progress.report({ message: t.meta.name });
               const key = nodeKey(t);
               await client.delete(t.bucket, key);
-              const location = key.includes("/")
-                ? key.slice(0, key.lastIndexOf("/"))
-                : "";
+              const location = parentLocation(key);
               invalids.add(`${t.bucket}::${location}`);
               progress.report({ increment: step });
             }

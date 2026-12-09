@@ -5,6 +5,12 @@ type Progress = vscode.Progress<{ message?: string; increment?: number }>;
 export const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Directory part of an object key; "" when the key has no slash. */
+export const parentLocation = (key: string): string => {
+  const idx = key.lastIndexOf("/");
+  return idx === -1 ? "" : key.slice(0, idx);
+};
+
 export const isAbortError = (e: unknown): boolean =>
   e instanceof Error && e.name === "AbortError";
 

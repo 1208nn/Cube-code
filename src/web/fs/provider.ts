@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { ApiError, CubeClient, FileMeta } from "../api";
+import { parentLocation } from "../util";
 
 // #region Helpers
 interface ParsedUri {
@@ -12,11 +13,6 @@ const parseUri = (uri: vscode.Uri): ParsedUri => ({
   bucket: uri.authority,
   key: uri.path.replace(/^\//, ""),
 });
-
-function parentLocation(key: string): string {
-  const idx = key.lastIndexOf("/");
-  return idx === -1 ? "" : key.slice(0, idx);
-}
 
 function baseName(key: string): string {
   const idx = key.lastIndexOf("/");

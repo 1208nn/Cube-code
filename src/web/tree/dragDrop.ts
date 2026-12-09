@@ -2,7 +2,12 @@ import * as vscode from "vscode";
 import { CubeClient } from "../api";
 import { CubeFileSystemProvider } from "../fs/provider";
 import { getPrefs, webpConvertibleRegex } from "../upload";
-import { abortSignal, withFileProgress, withTransfer } from "../util";
+import {
+  abortSignal,
+  parentLocation,
+  withFileProgress,
+  withTransfer,
+} from "../util";
 import { CubeNode, nodeKey, nodeUriString } from "./types";
 import { CubeTreeProvider } from "./provider";
 
@@ -52,7 +57,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     let location: string;
     if (target.kind === "file") {
       const key = nodeKey(target);
-      location = key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "";
+      location = parentLocation(key);
     } else if (target.kind === "dir") location = target.path.replace(/\/$/, "");
     else location = "";
 
