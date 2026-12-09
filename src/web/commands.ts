@@ -10,6 +10,7 @@ import { CubeNode, nodeKey, nodeUri } from "./tree";
 import { CubeTreeProvider } from "./tree";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { uploadFiles } from "./upload";
+import { abortSignal, withFileProgress, withTransfer } from "./util";
 
 // #region Helpers
 type CommandFn = (...args: any[]) => unknown;
@@ -286,22 +287,32 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             saveLabel: vscode.l10n.t("Download"),
           });
           if (!target) return;
-          await vscode.window.withProgress(
-            {
-              location: vscode.ProgressLocation.Notification,
-              title: vscode.l10n.t("Cube: Downloading {0}", t.meta.name),
-              cancellable: false,
-            },
-            async () => {
-              await vscode.workspace.fs.writeFile(
-                target,
-                await client.download(t.bucket, nodeKey(t)),
-              );
-            },
+          const done = await withTransfer(
+            vscode.l10n.t("Cube: Downloading {0}", t.meta.name),
+            async (progress, token) =>
+              withFileProgress(
+                progress,
+                [t],
+                (t) => t.meta.name,
+                async (t, _name, onProgress) => {
+                  await vscode.workspace.fs.writeFile(
+                    target,
+                    await client.download(
+                      t.bucket,
+                      nodeKey(t),
+                      onProgress,
+                      abortSignal(token),
+                      t.meta.size ?? 0,
+                    ),
+                  );
+                  return true;
+                },
+              ),
           );
-          await vscode.window.showInformationMessage(
-            vscode.l10n.t("Cube: Downloaded {0}.", t.meta.name),
-          );
+          if (done)
+            await vscode.window.showInformationMessage(
+              vscode.l10n.t("Cube: Downloaded {0}.", t.meta.name),
+            );
           return;
         }
 
@@ -316,31 +327,38 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         });
         if (!picked?.length) return;
         const folder = picked[0];
-        await vscode.window.withProgress(
-          {
-            location: vscode.ProgressLocation.Notification,
-            title: vscode.l10n.t("Cube: Downloading {0} files", targets.length),
-            cancellable: false,
-          },
-          async (progress) => {
-            const step = 100 / targets.length;
-            for (const t of targets) {
-              progress.report({ message: t.meta.name });
-              await vscode.workspace.fs.writeFile(
-                vscode.Uri.joinPath(folder, t.meta.name),
-                await client.download(t.bucket, nodeKey(t)),
-              );
-              progress.report({ increment: step });
-            }
+        const done = await withTransfer(
+          vscode.l10n.t("Cube: Downloading {0} files", targets.length),
+          async (progress, token) => {
+            const signal = abortSignal(token);
+            return withFileProgress(
+              progress,
+              targets,
+              (t) => t.meta.name,
+              async (t, name, onProgress) => {
+                await vscode.workspace.fs.writeFile(
+                  vscode.Uri.joinPath(folder, name),
+                  await client.download(
+                    t.bucket,
+                    nodeKey(t),
+                    onProgress,
+                    signal,
+                    t.meta.size ?? 0,
+                  ),
+                );
+                return true;
+              },
+            );
           },
         );
-        await vscode.window.showInformationMessage(
-          vscode.l10n.t(
-            "Cube: Downloaded {0} files to {1}.",
-            targets.length,
-            folder.path,
-          ),
-        );
+        if (done)
+          await vscode.window.showInformationMessage(
+            vscode.l10n.t(
+              "Cube: Downloaded {0} files to {1}.",
+              targets.length,
+              folder.path,
+            ),
+          );
       },
     ),
 

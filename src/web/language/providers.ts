@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { AuthError, ConfigError, CubeClient } from "../api";
-import { formatSize } from "../tree/types";
+import { formatBytes } from "../util";
 import { buildMatchers, CubeRef, extractRefs } from "./scanner";
 
 export interface LanguageDeps {
@@ -187,7 +187,7 @@ export const registerHoverProvider = (
       if (url) md.appendMarkdown(`[${url}](${url})\n\n`);
       if (stat?.size)
         md.appendMarkdown(
-          `${vscode.l10n.t("Size: {0}", formatSize(stat.size))}\n\n`,
+          `${vscode.l10n.t("Size: {0}", formatBytes(stat.size))}\n\n`,
         );
 
       if (stat?.mtime)

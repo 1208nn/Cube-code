@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { isAbortError } from "./util";
 
 export interface FileMeta {
   name: string;
@@ -42,6 +43,8 @@ export class ConfigError extends Error {
 
 const OK_CODE = 200;
 
+const abortError = () => new DOMException("Aborted", "AbortError");
+
 export class CubeClient {
   constructor(
     private readonly getApiUrl: () => string,
@@ -54,16 +57,56 @@ export class CubeClient {
     return url.endsWith("/") ? url : url + "/";
   }
 
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+  // XHR is the only browser API that reports upload progress; fetch cannot.
+  private requestXhr(
+    url: URL,
+    init: RequestInit | undefined,
+    headers: Headers,
+    signal: AbortSignal | undefined,
+    onProgress: (loaded: number, total: number) => void,
+  ): Promise<Response> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(init?.method ?? "POST", url.toString());
+      headers.forEach((value, name) => xhr.setRequestHeader(name, value));
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(e.loaded, e.total);
+      };
+      const onAbort = () => xhr.abort();
+      xhr.onloadend = () => signal?.removeEventListener("abort", onAbort);
+      if (signal) {
+        if (signal.aborted) return reject(abortError());
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+      xhr.onabort = () => reject(abortError());
+      xhr.onerror = () => reject(new Error("Network error"));
+      xhr.onload = () => {
+        if (!xhr.status) return reject(new Error("Network error"));
+        resolve(new Response(xhr.responseText || null, { status: xhr.status }));
+      };
+      xhr.send((init?.body ?? null) as XMLHttpRequestBodyInit | null);
+    });
+  }
+
+  private async request<T>(
+    path: string,
+    init?: RequestInit,
+    onUploadProgress?: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
+  ): Promise<T> {
     const key = await this.getKey();
     if (!key) throw new AuthError();
+
+    const url = new URL(path, this.baseUrl());
     const headers = new Headers(init?.headers);
     headers.set("Key", key);
-
     let resp: Response;
     try {
-      resp = await fetch(new URL(path, this.baseUrl()), { ...init, headers });
+      resp = onUploadProgress
+        ? await this.requestXhr(url, init, headers, signal, onUploadProgress)
+        : await fetch(url, { ...init, headers, signal });
     } catch (e) {
+      if (isAbortError(e)) throw e;
       throw new ConfigError(
         vscode.l10n.t(
           "Network error: {0}",
@@ -118,6 +161,8 @@ export class CubeClient {
     fileName: string,
     data: Uint8Array,
     opts: { convertWebp?: boolean; useUuid?: boolean } = {},
+    onProgress?: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
   ): Promise<void> {
     const form = new FormData();
     form.append("file", new Blob([data as BlobPart]), fileName);
@@ -125,7 +170,12 @@ export class CubeClient {
     form.append("location", location);
     form.append("convert_webp", opts.convertWebp ? "true" : "false");
     form.append("use_uuid", opts.useUuid ? "true" : "false");
-    await this.request<unknown>("api/upload", { method: "POST", body: form });
+    await this.request<unknown>(
+      "api/upload",
+      { method: "POST", body: form },
+      onProgress,
+      signal,
+    );
   }
 
   async delete(bucket: string, objectKey: string): Promise<void> {
@@ -149,12 +199,19 @@ export class CubeClient {
     return `${this.baseUrl()}thumbnails/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
 
-  async download(bucket: string, objectKey: string): Promise<Uint8Array> {
+  async download(
+    bucket: string,
+    objectKey: string,
+    onProgress?: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
+    fallbackTotal = 0,
+  ): Promise<Uint8Array> {
     const url = this.fileUrl(bucket, objectKey);
     let resp: Response;
     try {
-      resp = await fetch(url);
+      resp = await fetch(url, { signal });
     } catch (e) {
+      if (isAbortError(e)) throw e;
       throw new Error(
         vscode.l10n.t(
           "Network error while downloading: {0}",
@@ -168,6 +225,27 @@ export class CubeClient {
         resp.status,
       );
 
-    return new Uint8Array(await resp.arrayBuffer());
+    if (!onProgress || !resp.body)
+      return new Uint8Array(await resp.arrayBuffer());
+
+    // total 0 = unknown size; onProgress still reports received bytes.
+    const total = Number(resp.headers.get("content-length")) || fallbackTotal;
+    const reader = resp.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      onProgress(loaded, total);
+    }
+    const bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
   }
 }

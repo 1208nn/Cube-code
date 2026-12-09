@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { CubeClient } from "../api";
 import { CubeFileSystemProvider } from "../fs/provider";
 import { getPrefs, webpConvertibleRegex } from "../upload";
+import { abortSignal, withFileProgress, withTransfer } from "../util";
 import { CubeNode, nodeKey, nodeUriString } from "./types";
 import { CubeTreeProvider } from "./provider";
 
@@ -99,41 +100,46 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     const webpRegex = webpConvertibleRegex();
 
     let uploaded = 0;
-    await vscode.window.withProgress(
-      {
-        location: vscode.ProgressLocation.Notification,
-        title: vscode.l10n.t(
-          "Cube: Uploading to {0}",
-          `${bucket}${location ? "/" + location : ""}`,
-        ),
-        cancellable: false,
-      },
-      async (progress) => {
-        for (const file of files) {
-          if (token.isCancellationRequested) break;
-          progress.report({
-            message: file.name,
-            increment: 100 / files.length,
-          });
-          const data = await file.read();
-          await this.client.upload(bucket, location, file.name, data, {
-            convertWebp: convertWebp && webpRegex.test(file.name),
-            useUuid,
-          });
-          uploaded++;
-        }
+    const done = await withTransfer(
+      vscode.l10n.t(
+        "Cube: Uploading to {0}",
+        `${bucket}${location ? "/" + location : ""}`,
+      ),
+      async (progress, cancel) => {
+        const signal = abortSignal(cancel);
+        return withFileProgress(
+          progress,
+          files,
+          (file) => file.name,
+          async (file, name, onProgress) => {
+            if (token.isCancellationRequested) return false;
+            const data = await file.read();
+            await this.client.upload(
+              bucket,
+              location,
+              name,
+              data,
+              { convertWebp: convertWebp && webpRegex.test(name), useUuid },
+              onProgress,
+              signal,
+            );
+            uploaded++;
+            return true;
+          },
+        );
       },
     );
     if (!uploaded) return;
     this.tree.invalidate(bucket, location);
     this.fs.invalidate(bucket, location);
-    await vscode.window.showInformationMessage(
-      vscode.l10n.t(
-        "Cube: Uploaded {0} files to {1}.",
-        uploaded,
-        `${bucket}${location ? "/" + location : ""}`,
-      ),
-    );
+    if (done)
+      await vscode.window.showInformationMessage(
+        vscode.l10n.t(
+          "Cube: Uploaded {0} files to {1}.",
+          uploaded,
+          `${bucket}${location ? "/" + location : ""}`,
+        ),
+      );
   }
 
   // #endregion

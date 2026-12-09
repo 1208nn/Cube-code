@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { CubeClient, FileMeta } from "../api";
-import { CubeNode, formatSize, nodeKey, nodeUri } from "./types";
+import { formatBytes } from "../util";
+import { CubeNode, nodeKey, nodeUri } from "./types";
 
 export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   private readonly _onDidChangeTreeData = new vscode.EventEmitter<
@@ -107,7 +108,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
         item.iconPath = new vscode.ThemeIcon(isImage ? "file-media" : "file");
         item.resourceUri = nodeUri(node);
         if (node.meta.size !== undefined)
-          item.description = formatSize(node.meta.size);
+          item.description = formatBytes(node.meta.size);
         const tooltip = new vscode.MarkdownString();
         tooltip.appendText(node.meta.name);
         if (node.meta.last_modified)
