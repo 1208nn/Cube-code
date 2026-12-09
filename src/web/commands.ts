@@ -80,14 +80,18 @@ function selectedFiles(
 export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const { context, client, tree, treeView, fs } = deps;
 
-  // The tree description mirrors the workspace default bucket at all times,
-  // and menu `when` clauses read the same state via a context key.
+  // The view title mirrors the workspace default bucket, and menu `when`
+  // clauses read the same state via a context key. Single-view containers
+  // merge the pane header into the container title ("Cube OSS: <title>")
+  // and render only `title` — `TreeView.description` is ignored there.
+  const viewTitle = treeView.title;
   const syncDefaultBucket = () => {
-    treeView.description = getDefaultBucket();
+    const bucket = getDefaultBucket();
+    treeView.title = bucket || viewTitle;
     void vscode.commands.executeCommand(
       "setContext",
       "cube-oss.hasDefaultBucket",
-      !!getDefaultBucket(),
+      !!bucket,
     );
   };
   syncDefaultBucket();
