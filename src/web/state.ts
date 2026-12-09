@@ -27,6 +27,15 @@ export const getDefaultBucket = (): string =>
     .get<string>("bucket", "")
     .trim();
 
+// Session-only override: show every bucket even when a default is set.
+// Lives in memory on purpose — resets when the window reloads.
+let showAllBuckets = false;
+
+export const shouldShowAllBuckets = (): boolean => showAllBuckets;
+export const setShowAllBuckets = (value: boolean): void => {
+  showAllBuckets = value;
+};
+
 export const getApiUrl = (): string =>
   vscode.workspace.getConfiguration("cube-oss").get<string>("apiUrl", "");
 

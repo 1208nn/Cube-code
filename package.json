@@ -70,6 +70,21 @@
         "category": "Cube"
       },
       {
+        "command": "cube.setBucketAsDefault",
+        "title": "%command.setBucketAsDefault%",
+        "category": "Cube"
+      },
+      {
+        "command": "cube.showAllBuckets",
+        "title": "%command.showAllBuckets%",
+        "category": "Cube"
+      },
+      {
+        "command": "cube.showDefaultBucketOnly",
+        "title": "%command.showDefaultBucketOnly%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.setFilenameKeep",
         "title": "%command.filenameKeep%",
         "category": "Cube"
@@ -245,6 +260,16 @@
           "title": "%command.formatKeep%"
         },
         {
+          "command": "cube.showAllBuckets",
+          "when": "view == cubeExplorer && cube-oss.hasDefaultBucket && !cube-oss.showAllBuckets",
+          "group": "2_options@3"
+        },
+        {
+          "command": "cube.showDefaultBucketOnly",
+          "when": "view == cubeExplorer && cube-oss.hasDefaultBucket && cube-oss.showAllBuckets",
+          "group": "2_options@3"
+        },
+        {
           "command": "cube.setApiKey",
           "when": "view == cubeExplorer",
           "group": "8_settings"
@@ -291,6 +316,11 @@
           "command": "cube.deleteFile",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
           "group": "3_delete"
+        },
+        {
+          "command": "cube.setBucketAsDefault",
+          "when": "view == cubeExplorer && viewItem == bucket",
+          "group": "4_default"
         }
       ]
     },
