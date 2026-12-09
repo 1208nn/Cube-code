@@ -18,6 +18,7 @@
   "command.setBucketAsDefault": "设为工作区默认 Bucket",
   "command.showAllBuckets": "显示全部 Bucket",
   "command.showDefaultBucketOnly": "仅显示默认 Bucket",
+  "command.clearDefaultBucket": "清除默认 Bucket",
   "command.filenameKeep": "保留文件名",
   "command.filenameRandom": "启用随机文件名",
   "command.formatWebp": "启用转换为 WebP",

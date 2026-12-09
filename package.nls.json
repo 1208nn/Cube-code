@@ -18,6 +18,7 @@
   "command.setBucketAsDefault": "Set as Workspace Default Bucket",
   "command.showAllBuckets": "Show All Buckets",
   "command.showDefaultBucketOnly": "Show Default Bucket Only",
+  "command.clearDefaultBucket": "Clear Default Bucket",
   "command.filenameKeep": "Keep File Name",
   "command.filenameRandom": "Use Random File Name",
   "command.formatWebp": "Convert to WebP",

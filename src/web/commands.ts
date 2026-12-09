@@ -323,6 +323,13 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       );
     }),
 
+    reg("cube.clearDefaultBucket", async () => {
+      await updateDefaultBucket("");
+      await vscode.window.showInformationMessage(
+        vscode.l10n.t("Cube: Default bucket cleared for this workspace."),
+      );
+    }),
+
     reg("cube.setBucketAsDefault", async (node?: CubeNode) => {
       if (node?.kind !== "bucket") return;
       await updateDefaultBucket(node.bucket);

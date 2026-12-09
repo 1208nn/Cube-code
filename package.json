@@ -85,6 +85,11 @@
         "category": "Cube"
       },
       {
+        "command": "cube.clearDefaultBucket",
+        "title": "%command.clearDefaultBucket%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.setFilenameKeep",
         "title": "%command.filenameKeep%",
         "category": "Cube"
@@ -272,12 +277,12 @@
         {
           "command": "cube.showAllBuckets",
           "when": "view == cubeExplorer && cube-oss.hasDefaultBucket && !cube-oss.showAllBuckets",
-          "group": "2_options@3"
+          "group": "1_view"
         },
         {
           "command": "cube.showDefaultBucketOnly",
           "when": "view == cubeExplorer && cube-oss.hasDefaultBucket && cube-oss.showAllBuckets",
-          "group": "2_options@3"
+          "group": "1_view"
         },
         {
           "command": "cube.setApiKey",
@@ -292,8 +297,13 @@
         {
           "command": "cube.openSettings",
           "when": "view == cubeExplorer",
-          "group": "9_more",
+          "group": "9_more@1",
           "title": "%command.openSettings%"
+        },
+        {
+          "command": "cube.clearDefaultBucket",
+          "when": "view == cubeExplorer && cube-oss.hasDefaultBucket",
+          "group": "9_more@2"
         }
       ],
       "view/item/context": [
