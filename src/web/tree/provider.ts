@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { CubeClient, FileMeta } from "../api";
+import { getDefaultBucket } from "../state";
 import { formatBytes } from "../util";
 import { CubeNode, nodeKey, nodeUri } from "./types";
 
@@ -36,6 +37,12 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   async getChildren(node?: CubeNode): Promise<CubeNode[]> {
     if (!(await this.hasApiKey())) return [];
     if (!node) {
+      // A default bucket takes over the root; other buckets are hidden.
+      const def = getDefaultBucket();
+      if (def) {
+        const metas = await this.listFilesCached(def, "");
+        return metas.map((meta) => this.metaToNode(def, "", meta));
+      }
       const buckets = await this.client.listBuckets();
       return buckets.map((bucket) => ({ kind: "bucket", bucket }));
     }

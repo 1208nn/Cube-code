@@ -21,6 +21,12 @@ export async function clearApiKey(
   await updateContextKeys(context);
 }
 
+export const getDefaultBucket = (): string =>
+  vscode.workspace
+    .getConfiguration("cube-oss")
+    .get<string>("bucket", "")
+    .trim();
+
 export const getApiUrl = (): string =>
   vscode.workspace.getConfiguration("cube-oss").get<string>("apiUrl", "");
 

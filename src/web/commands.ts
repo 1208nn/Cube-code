@@ -3,6 +3,7 @@ import { ApiError, AuthError, ConfigError, CubeClient } from "./api";
 import {
   clearApiKey,
   getApiUrl,
+  getDefaultBucket,
   setApiKey,
   syncToggleContextKeys,
 } from "./state";
@@ -78,6 +79,10 @@ function selectedFiles(
 export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const { context, client, tree, treeView, fs } = deps;
 
+  // The tree description mirrors the workspace default bucket at all times.
+  const syncDefaultBucket = () => (treeView.description = getDefaultBucket());
+  syncDefaultBucket();
+
   const reg = (name: string, fn: CommandFn) =>
     vscode.commands.registerCommand(name, runSafely(fn));
 
@@ -124,6 +129,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         e.affectsConfiguration("cube-oss.useUuid")
       )
         syncToggleContextKeys();
+      if (e.affectsConfiguration("cube-oss.bucket")) {
+        syncDefaultBucket();
+        tree.refresh();
+      }
     }),
   );
 
@@ -143,7 +152,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         location: node.kind === "dir" ? node.path.replace(/\/$/, "") : "",
       };
 
-    const bucket = await pickBucket();
+    const bucket = getDefaultBucket() || (await pickBucket());
     if (!bucket) return undefined;
     return { bucket, location: "" };
   };
@@ -216,6 +225,44 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }),
 
     reg("cube.refresh", () => tree.refresh()),
+
+    reg("cube.setDefaultBucket", async () => {
+      const buckets = await client.listBuckets();
+      const current = getDefaultBucket();
+      const items: (vscode.QuickPickItem & { bucket?: string })[] = buckets.map(
+        (b) => ({
+          label: b,
+          description:
+            b === current ? vscode.l10n.t("Current default") : undefined,
+        }),
+      );
+      if (current)
+        items.push({
+          label: vscode.l10n.t("Clear default bucket"),
+          description: current,
+        });
+      const pick = await vscode.window.showQuickPick(items, {
+        title: vscode.l10n.t("Cube: Set the default bucket for this workspace"),
+      });
+      if (!pick) return;
+      await vscode.workspace
+        .getConfiguration("cube-oss")
+        .update(
+          "bucket",
+          pick.bucket ?? "",
+          vscode.workspace.workspaceFolders?.length
+            ? vscode.ConfigurationTarget.Workspace
+            : vscode.ConfigurationTarget.Global,
+        );
+      await vscode.window.showInformationMessage(
+        pick.bucket
+          ? vscode.l10n.t(
+              "Cube: {0} set as the default bucket for this workspace.",
+              pick.bucket,
+            )
+          : vscode.l10n.t("Cube: Default bucket cleared for this workspace."),
+      );
+    }),
 
     // Each toggle shows only while the opposite mode is active, so clicking
     // switches the mode and the menu re-renders.

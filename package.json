@@ -65,6 +65,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "cube.setDefaultBucket",
+        "title": "%command.setDefaultBucket%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.setFilenameKeep",
         "title": "%command.filenameKeep%",
         "category": "Cube"
@@ -134,6 +139,12 @@
     "configuration": {
       "title": "Cube OSS",
       "properties": {
+        "cube-oss.bucket": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "%config.bucket%"
+        },
         "cube-oss.apiUrl": {
           "type": "string",
           "default": "",
