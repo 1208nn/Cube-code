@@ -10,7 +10,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg)](https://www.typescriptlang.org)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
 
-在 Visual Studio Code 中管理 Cube OSS：以树形浏览 Bucket 和文件，上传、下载、重命名、删除，并在代码里直接补全和预览 OSS 文件引用。
+在 Visual Studio Code 中管理 Cube OSS：以树形浏览 Bucket 和文件，上传、下载、重命名、删除，在代码里直接补全和预览 OSS 文件引用，还能把文件操作交给 AI 助手（如 Copilot Chat）完成。
 
 Manage your Cube OSS in your code.
 
@@ -21,6 +21,8 @@ Manage your Cube OSS in your code.
 - **拖拽**：从系统或 VS Code 资源管理器拖入文件即可上传到目标 Bucket/文件夹；从 Cube OSS 视图拖出文件/文件夹可下载到本地或其他应用。
 - **上传策略**：可选择保留原文件名或使用 UUID 随机名；可开启自动将常见图片格式（jpg/jpeg/png/gif/tif/bmp）转为 WebP（格式白名单可配置）。
 - **代码中的文件引用**：在文本里识别 `<API URL>/files/<bucket>/<key>` 形式的链接，提供路径补全、跳转到远端文件、可点击链接、悬停查看文件信息与无效引用诊断。自定义引用正则可通过 `cube-oss.references.patterns` 添加。
+- **默认 Bucket**：可为工作区设置默认 Bucket，视图标题会显示当前默认，并支持"仅显示默认 Bucket"的过滤切换。
+- **AI 助手工具**：为 Copilot Chat 等 AI 助手提供 Bucket/文件列表、上传、获取 URL、读取内容、删除等语言模型工具（删除需用户确认）。
 
 ## 快速开始
 
@@ -32,16 +34,18 @@ Manage your Cube OSS in your code.
 
 ## 命令
 
-| 命令                                                  | 说明                                        |
-| ----------------------------------------------------- | ------------------------------------------- |
-| `Cube: Set API URL` / `Set API Key` / `Clear API Key` | 配置后端地址与密钥                          |
-| `Cube: Refresh`                                       | 刷新文件树                                  |
-| `Cube: Upload Files...` / `New Folder...`             | 上传文件、新建文件夹                        |
-| `Cube: Download` / `Rename` / `Delete`                | 文件管理（树中 `F2` 重命名、`Delete` 删除） |
-| `Cube: Copy File URL` / `Open File`                   | 复制链接、打开（图片悬浮预览）              |
-| `Cube: Use Random File Name` / `Keep File Name`       | 切换上传时是否使用 UUID 文件名              |
-| `Cube: Convert to WebP` / `Keep Original Format`      | 切换上传时是否转换图片格式                  |
-| `Cube: More Settings...`                              | 打开扩展设置                                |
+| 命令                                                   | 说明                                        |
+| ------------------------------------------------------ | ------------------------------------------- |
+| `Cube: Set API URL` / `Set API Key` / `Clear API Key`  | 配置后端地址与密钥                          |
+| `Cube: Refresh`                                        | 刷新文件树                                  |
+| `Cube: Upload Files...` / `New Folder...`              | 上传文件、新建文件夹                        |
+| `Cube: Download` / `Rename` / `Delete`                 | 文件管理（树中 `F2` 重命名、`Delete` 删除） |
+| `Cube: Copy File URL` / `Open File`                    | 复制链接、打开（图片悬浮预览）              |
+| `Cube: Copy Relative Path`（含/不含 bucket 前缀）      | 复制文件相对路径                            |
+| `Cube: Set as Default Bucket` / `Clear Default Bucket` | 设置/清除当前工作区的默认 Bucket            |
+| `Cube: Use Random File Name` / `Keep File Name`        | 切换上传时是否使用 UUID 文件名              |
+| `Cube: Convert to WebP` / `Keep Original Format`       | 切换上传时是否转换图片格式                  |
+| `Cube: More Settings...`                               | 打开扩展设置                                |
 
 ## 配置
 
