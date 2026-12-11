@@ -42,5 +42,11 @@
   "walkthrough.step.upload.title": "Upload your first file",
   "walkthrough.step.upload.description": "Upload a file from the Explorer, or drag files into the Cube OSS tree.\n[Upload Files](command:cube.uploadFile)",
   "walkthrough.step.reference.title": "Reference files in code",
-  "walkthrough.step.reference.description": "Paste a Cube file URL into your code to get completion, hover details and Ctrl+Click navigation."
+  "walkthrough.step.reference.description": "Paste a Cube file URL into your code to get completion, hover details and Ctrl+Click navigation.",
+  "tool.listBuckets": "List Buckets",
+  "tool.listFiles": "List Files",
+  "tool.uploadFile": "Upload File",
+  "tool.getFileUrl": "Get File URL",
+  "tool.readFile": "Read File",
+  "tool.deleteFile": "Delete File"
 }

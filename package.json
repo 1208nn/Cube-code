@@ -233,6 +233,155 @@
         "when": "focusedView == 'cubeExplorer'"
       }
     ],
+    "languageModelTools": [
+      {
+        "name": "cube_listBuckets",
+        "displayName": "%tool.listBuckets%",
+        "modelDescription": "List all buckets in Cube OSS.",
+        "toolReferenceName": "cubeBuckets",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(cloud)"
+      },
+      {
+        "name": "cube_listFiles",
+        "displayName": "%tool.listFiles%",
+        "modelDescription": "List files and folders in a Cube OSS bucket location. Returns one entry per line: name, size, last modified and object key for files; folder names end with '/'.",
+        "toolReferenceName": "cubeFiles",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(folder)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "description": "Bucket name."
+            },
+            "location": {
+              "type": "string",
+              "description": "Folder path inside the bucket; empty or omitted for the bucket root."
+            }
+          },
+          "required": [
+            "bucket"
+          ]
+        }
+      },
+      {
+        "name": "cube_uploadFile",
+        "displayName": "%tool.uploadFile%",
+        "modelDescription": "Upload a file to Cube OSS. Provide exactly one of fileUri (a workspace file) or text plus fileName. The server may rename the file (UUID) or convert it to WebP; the tool returns the final object key and its public URL.",
+        "toolReferenceName": "cubeUpload",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(cloud-upload)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "description": "Target bucket name."
+            },
+            "location": {
+              "type": "string",
+              "description": "Target folder path inside the bucket; empty or omitted for the bucket root."
+            },
+            "fileUri": {
+              "type": "string",
+              "description": "URI of a workspace file to upload."
+            },
+            "text": {
+              "type": "string",
+              "description": "Text content to upload instead of a workspace file."
+            },
+            "fileName": {
+              "type": "string",
+              "description": "File name; required when uploading text, ignored when uploading fileUri."
+            }
+          },
+          "required": [
+            "bucket"
+          ]
+        }
+      },
+      {
+        "name": "cube_getFileUrl",
+        "displayName": "%tool.getFileUrl%",
+        "modelDescription": "Get the public URL of a file stored in Cube OSS.",
+        "toolReferenceName": "cubeUrl",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(link)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "description": "Bucket name."
+            },
+            "objectKey": {
+              "type": "string",
+              "description": "Full object key of the file inside the bucket, e.g. 'images/logo.png'."
+            }
+          },
+          "required": [
+            "bucket",
+            "objectKey"
+          ]
+        }
+      },
+      {
+        "name": "cube_readFile",
+        "displayName": "%tool.readFile%",
+        "modelDescription": "Read a text file from Cube OSS and return its content (large files are truncated). Binary files are not returned; the tool answers with the file's public URL instead.",
+        "toolReferenceName": "cubeRead",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(file)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "description": "Bucket name."
+            },
+            "objectKey": {
+              "type": "string",
+              "description": "Full object key of the file inside the bucket, e.g. 'images/logo.png'."
+            },
+            "maxBytes": {
+              "type": "number",
+              "description": "Optional maximum content size in bytes (default 128KB, cap 1MB)."
+            }
+          },
+          "required": [
+            "bucket",
+            "objectKey"
+          ]
+        }
+      },
+      {
+        "name": "cube_deleteFile",
+        "displayName": "%tool.deleteFile%",
+        "modelDescription": "Delete a file from Cube OSS. Requires user confirmation.",
+        "toolReferenceName": "cubeDelete",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(trash)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "description": "Bucket name."
+            },
+            "objectKey": {
+              "type": "string",
+              "description": "Full object key of the file inside the bucket, e.g. 'images/logo.png'."
+            }
+          },
+          "required": [
+            "bucket",
+            "objectKey"
+          ]
+        }
+      }
+    ],
     "menus": {
       "view/title": [
         {
@@ -436,6 +585,7 @@
     ]
   },
   "activationEvents": [
+    "onStartupFinished",
     "onFileSystem:file",
     "onFileSystem:cube"
   ],

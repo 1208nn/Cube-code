@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { registerAiTools } from "./ai/tools";
 import { CubeClient } from "./api";
 import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
@@ -39,6 +40,7 @@ export async function activate(
     }),
     ...registerCommands({ context, client, tree, treeView, fs: fsProvider }),
     ...registerLanguageFeatures({ client }),
+    ...registerAiTools({ client }),
     context.secrets.onDidChange(() => {
       void updateContextKeys(context).then(() => tree.refresh());
     }),

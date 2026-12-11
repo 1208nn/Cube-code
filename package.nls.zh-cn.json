@@ -42,5 +42,11 @@
   "walkthrough.step.upload.title": "上传第一个文件",
   "walkthrough.step.upload.description": "从资源管理器上传文件，或将文件拖入 Cube OSS 树。\n[上传文件](command:cube.uploadFile)",
   "walkthrough.step.reference.title": "在代码中引用文件",
-  "walkthrough.step.reference.description": "在代码中粘贴 Cube 文件地址，即可获得补全、悬停信息和 Ctrl+Click 跳转。"
+  "walkthrough.step.reference.description": "在代码中粘贴 Cube 文件地址，即可获得补全、悬停信息和 Ctrl+Click 跳转。",
+  "tool.listBuckets": "列出 Bucket",
+  "tool.listFiles": "列出文件",
+  "tool.uploadFile": "上传文件",
+  "tool.getFileUrl": "获取文件地址",
+  "tool.readFile": "读取文件",
+  "tool.deleteFile": "删除文件"
 }
