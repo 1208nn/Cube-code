@@ -261,7 +261,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     switch (format) {
       case "markdown": {
         const bang = t.meta.type === "image" ? "!" : "";
-        const label = t.meta.name.replace(/([\[\]])/g, "\\$1");
+        const label = t.meta.name.replace(/[\[\]]/g, "\\$&");
         return `${bang}[${label}](<${url}>)`;
       }
       case "fullPath":
