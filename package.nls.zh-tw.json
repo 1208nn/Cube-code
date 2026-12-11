@@ -48,5 +48,11 @@
   "tool.uploadFile": "上傳檔案",
   "tool.getFileUrl": "取得檔案網址",
   "tool.readFile": "讀取檔案",
-  "tool.deleteFile": "刪除檔案"
+  "tool.deleteFile": "刪除檔案",
+  "config.insert.format": "「在游標處插入」插入的內容：Bucket 內相對路徑、檔案網址或自訂範本。Markdown 編輯器始終插入 Markdown 圖片/連結語法。",
+  "config.insert.format.relativePath": "Bucket 內相對路徑",
+  "config.insert.format.fullPath": "完整路徑（檔案網址）",
+  "config.insert.format.custom": "使用自訂範本",
+  "config.insert.template": "「插入格式」為「自訂」時使用的範本。佔位符：{bucket}、{key}（Bucket 內路徑）、{name}、{url}。",
+  "command.insertFile": "在游標處插入"
 }

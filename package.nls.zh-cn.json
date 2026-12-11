@@ -48,5 +48,11 @@
   "tool.uploadFile": "上传文件",
   "tool.getFileUrl": "获取文件地址",
   "tool.readFile": "读取文件",
-  "tool.deleteFile": "删除文件"
+  "tool.deleteFile": "删除文件",
+  "config.insert.format": "“在光标处插入”插入的内容：Bucket 内相对路径、文件 URL 或自定义模板。Markdown 编辑器始终插入 Markdown 图片/链接语法。",
+  "config.insert.format.relativePath": "Bucket 内相对路径",
+  "config.insert.format.fullPath": "完整路径（文件 URL）",
+  "config.insert.format.custom": "使用自定义模板",
+  "config.insert.template": "“插入格式”为“自定义”时使用的模板。占位符：{bucket}、{key}（Bucket 内路径）、{name}、{url}。",
+  "command.insertFile": "在光标处插入"
 }

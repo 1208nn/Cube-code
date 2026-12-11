@@ -161,6 +161,11 @@
         "category": "Cube"
       },
       {
+        "command": "cube.insertFile",
+        "title": "%command.insertFile%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.openFile",
         "title": "%command.openFile%",
         "category": "Cube"
@@ -218,6 +223,26 @@
           },
           "default": [],
           "markdownDescription": "%config.references.patterns%"
+        },
+        "cube-oss.insert.format": {
+          "type": "string",
+          "enum": [
+            "relativePath",
+            "fullPath",
+            "custom"
+          ],
+          "enumDescriptions": [
+            "%config.insert.format.relativePath%",
+            "%config.insert.format.fullPath%",
+            "%config.insert.format.custom%"
+          ],
+          "default": "relativePath",
+          "markdownDescription": "%config.insert.format%"
+        },
+        "cube-oss.insert.template": {
+          "type": "string",
+          "default": "<NuxtImg src=\"{bucket}/{key}\" />",
+          "markdownDescription": "%config.insert.template%"
         }
       }
     },
@@ -479,27 +504,32 @@
         {
           "command": "cube.copyFileUrl",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
-          "group": "2_action"
+          "group": "3_copy"
         },
         {
           "command": "cube.copyRelativePathWithBucket",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
-          "group": "2_action"
+          "group": "3_copy"
         },
         {
           "command": "cube.copyRelativePathWithoutBucket",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
-          "group": "2_action"
+          "group": "3_copy"
+        },
+        {
+          "command": "cube.insertFile",
+          "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
+          "group": "3_copy"
         },
         {
           "command": "cube.deleteFile",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
-          "group": "3_delete"
+          "group": "4_delete"
         },
         {
           "command": "cube.setBucketAsDefault",
           "when": "view == cubeExplorer && viewItem == bucket",
-          "group": "4_default"
+          "group": "5_default"
         }
       ]
     },

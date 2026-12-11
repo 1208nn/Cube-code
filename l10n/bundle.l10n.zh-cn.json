@@ -87,5 +87,7 @@
   "Upload": "上传",
   "Upload to {0}": "上传到 {0}",
   "Upload to new folder {0}": "上传到新文件夹 {0}",
-  "Uploaded {0} to bucket {1} as {2}. File URL: {3}": "已上传 {0} 到 bucket {1}，对象名为 {2}。文件地址：{3}"
+  "Uploaded {0} to bucket {1} as {2}. File URL: {3}": "已上传 {0} 到 bucket {1}，对象名为 {2}。文件地址：{3}",
+  "Cube: Open a text editor to insert at the cursor.": "Cube：请先打开一个文本编辑器再执行插入。",
+  "Cube: Could not insert at the cursor.": "Cube：无法在光标处插入。"
 }

@@ -251,6 +251,32 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         );
     };
 
+  const renderInsertText = (
+    t: Extract<CubeNode, { kind: "file" }>,
+    format: "markdown" | "fullPath" | "relativePath" | "custom",
+    template: string,
+  ): string => {
+    const key = nodeKey(t);
+    const url = client.fileUrl(t.bucket, key);
+    switch (format) {
+      case "markdown": {
+        const bang = t.meta.type === "image" ? "!" : "";
+        const label = t.meta.name.replace(/([\[\]])/g, "\\$1");
+        return `${bang}[${label}](<${url}>)`;
+      }
+      case "fullPath":
+        return url;
+      case "custom":
+        return template.replace(
+          /\{(bucket|key|name|url)\}/g,
+          (_, p: "bucket" | "key" | "name" | "url") =>
+            ({ bucket: t.bucket, key, name: t.meta.name, url })[p],
+        );
+      default:
+        return key;
+    }
+  };
+
   return [
     // #region Config & settings
     reg("cube.setApiKey", async () => {
@@ -636,6 +662,37 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 
     reg("cube.copyRelativePathWithBucket", copyRelativePath(true)),
     reg("cube.copyRelativePathWithoutBucket", copyRelativePath(false)),
+
+    reg(
+      "cube.insertFile",
+      async (node: CubeNode, nodes?: readonly CubeNode[]) => {
+        const targets = selectedFileNodes(node, nodes);
+        if (!targets.length) return;
+        const editor = vscode.window.activeTextEditor;
+        if (!editor) {
+          await vscode.window.showWarningMessage(
+            vscode.l10n.t("Cube: Open a text editor to insert at the cursor."),
+          );
+          return;
+        }
+        const cfg = vscode.workspace.getConfiguration("cube-oss");
+        const format =
+          editor.document.languageId === "markdown"
+            ? "markdown"
+            : cfg.get<"fullPath" | "relativePath" | "custom">("insert.format")!;
+        const template = cfg.get<string>("insert.template")!;
+        const text = targets
+          .map((t) => renderInsertText(t, format, template))
+          .join("\n");
+        const ok = await editor.edit((b) =>
+          editor.selections.forEach((s) => b.insert(s.active, text)),
+        );
+        if (!ok)
+          await vscode.window.showWarningMessage(
+            vscode.l10n.t("Cube: Could not insert at the cursor."),
+          );
+      },
+    ),
 
     reg("cube.openFile", async (node: CubeNode) => {
       if (node?.kind !== "file") return;
