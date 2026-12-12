@@ -29,7 +29,7 @@
   "command.filenameRandom": "Use Random File Name",
   "command.formatWebp": "Convert to WebP",
   "command.formatKeep": "Keep Original Format",
-  "command.openSettings": "More Settings...",
+  "command.openSettings": "Open Settings...",
   "command.uploadFile": "Upload Files...",
   "command.newFolder": "New Folder...",
   "command.downloadFile": "Download",
@@ -56,5 +56,6 @@
   "tool.getFileUrl": "Get File URL",
   "tool.readFile": "Read File",
   "tool.deleteFile": "Delete File",
-  "productName": "Cube OSS"
+  "productName": "Cube OSS",
+  "submenu.settings": "Settings..."
 }

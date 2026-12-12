@@ -459,25 +459,31 @@
           "group": "1_view"
         },
         {
+          "submenu": "cube.settings",
+          "when": "view == cubeExplorer",
+          "group": "9_more"
+        }
+      ],
+      "cube.settings": [
+        {
           "command": "cube.setApiKey",
           "when": "view == cubeExplorer",
-          "group": "8_settings"
+          "group": "1_api"
         },
         {
           "command": "cube.setApiUrl",
           "when": "view == cubeExplorer",
-          "group": "8_settings"
-        },
-        {
-          "command": "cube.openSettings",
-          "when": "view == cubeExplorer",
-          "group": "9_more@1",
-          "title": "%command.openSettings%"
+          "group": "1_api"
         },
         {
           "command": "cube.clearDefaultBucket",
           "when": "view == cubeExplorer && cube-oss.hasDefaultBucket",
-          "group": "9_more@2"
+          "group": "2_bucket"
+        },
+        {
+          "command": "cube.openSettings",
+          "when": "view == cubeExplorer",
+          "group": "3_more"
         }
       ],
       "view/item/context": [
@@ -533,6 +539,12 @@
         }
       ]
     },
+    "submenus": [
+      {
+        "id": "cube.settings",
+        "label": "%submenu.settings%"
+      }
+    ],
     "views": {
       "cube": [
         {

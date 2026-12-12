@@ -24,7 +24,7 @@
   "command.filenameRandom": "启用随机文件名",
   "command.formatWebp": "启用转换为 WebP",
   "command.formatKeep": "保留原格式",
-  "command.openSettings": "更多设置...",
+  "command.openSettings": "打开设置...",
   "command.uploadFile": "上传文件...",
   "command.newFolder": "新建文件夹...",
   "command.downloadFile": "下载",
@@ -56,5 +56,6 @@
   "config.insert.format.custom": "使用自定义模板",
   "config.insert.template": "“插入格式”为“自定义”时使用的模板。占位符：{bucket}、{key}（Bucket 内路径）、{name}、{url}。",
   "command.insertFile": "在光标处插入",
-  "productName": "立方存储"
+  "productName": "立方存储",
+  "submenu.settings": "设置..."
 }
