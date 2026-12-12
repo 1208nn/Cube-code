@@ -77,32 +77,24 @@ export async function migrateSettingScope(
 
 export async function migrateRenamedSettings(): Promise<void> {
   const root = vscode.workspace.getConfiguration("cube-oss");
+  type Scope = [
+    cfg: vscode.WorkspaceConfiguration,
+    target: vscode.ConfigurationTarget,
+    key: SettingScope,
+  ];
   // Multi-root workspaces can keep the old key in a folder-level settings
   // file; those values need a resource-scoped configuration to be read and
   // written at ConfigurationTarget.WorkspaceFolder.
-  const targets: {
-    cfg: vscode.WorkspaceConfiguration;
-    target: vscode.ConfigurationTarget;
-    scope: SettingScope;
-  }[] = [
-    {
-      cfg: root,
-      target: vscode.ConfigurationTarget.Global,
-      scope: "globalValue",
-    },
-    {
-      cfg: root,
-      target: vscode.ConfigurationTarget.Workspace,
-      scope: "workspaceValue",
-    },
-    ...(vscode.workspace.workspaceFolders ?? []).map((folder) => ({
-      cfg: vscode.workspace.getConfiguration("cube-oss", folder.uri),
-      target: vscode.ConfigurationTarget.WorkspaceFolder,
-      scope: "workspaceFolderValue" as const,
-    })),
+  const scopes: Scope[] = [
+    [root, vscode.ConfigurationTarget.Global, "globalValue"],
+    [root, vscode.ConfigurationTarget.Workspace, "workspaceValue"],
+    ...(vscode.workspace.workspaceFolders ?? []).map((folder): Scope => [
+      vscode.workspace.getConfiguration("cube-oss", folder.uri),
+      vscode.ConfigurationTarget.WorkspaceFolder,
+      "workspaceFolderValue",
+    ]),
   ];
-
-  for (const { cfg, target, scope } of targets)
+  for (const [cfg, target, scope] of scopes)
     for (const [legacy, current] of RENAMED_KEYS)
       await migrateSettingScope(cfg, legacy, current, target, scope);
 }
@@ -110,18 +102,12 @@ export async function migrateRenamedSettings(): Promise<void> {
 // Drive view-title toggles via `when` context keys.
 export function syncToggleContextKeys(): void {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
-  const convertWebp = cfg.get<boolean>("webp.convert", true);
-  const useUuid = cfg.get<boolean>("filename.uuid", false);
-  void vscode.commands.executeCommand(
-    "setContext",
-    "cube-oss.filename.uuid",
-    useUuid,
-  );
-  void vscode.commands.executeCommand(
-    "setContext",
-    "cube-oss.webp.convert",
-    convertWebp,
-  );
+  const toggles: [string, boolean][] = [
+    ["cube-oss.filename.uuid", cfg.get("filename.uuid", false)],
+    ["cube-oss.webp.convert", cfg.get("webp.convert", true)],
+  ];
+  for (const [key, value] of toggles)
+    void vscode.commands.executeCommand("setContext", key, value);
 }
 
 export async function updateContextKeys(
