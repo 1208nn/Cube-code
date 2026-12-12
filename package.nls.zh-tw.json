@@ -55,5 +55,6 @@
   "config.insert.format.fullPath": "完整路徑（檔案網址）",
   "config.insert.format.custom": "使用自訂範本",
   "config.insert.template": "「插入格式」為「自訂」時使用的範本。佔位符：{bucket}、{key}（Bucket 內路徑）、{name}、{url}。",
-  "command.insertFile": "在游標處插入"
+  "command.insertFile": "在游標處插入",
+  "productName": "立方儲存"
 }

@@ -172,7 +172,7 @@
       }
     ],
     "configuration": {
-      "title": "Cube OSS",
+      "title": "%productName%",
       "properties": {
         "cube-oss.bucket.default": {
           "type": "string",
@@ -539,7 +539,7 @@
           "id": "cubeExplorer",
           "icon": "media/cube.svg",
           "name": "%view.explorer%",
-          "contextualTitle": "Cube OSS"
+          "contextualTitle": "%productName%"
         }
       ]
     },
@@ -547,7 +547,7 @@
       "activitybar": [
         {
           "id": "cube",
-          "title": "Cube OSS",
+          "title": "%productName%",
           "icon": "media/cube.svg"
         }
       ]
@@ -571,7 +571,7 @@
             "description": "%walkthrough.step.apiUrl.description%",
             "media": {
               "svg": "media/cube.svg",
-              "altText": "Cube OSS"
+              "altText": "%productName%"
             },
             "completionEvents": [
               "onCommand:cube.setApiUrl"
@@ -583,7 +583,7 @@
             "description": "%walkthrough.step.apiKey.description%",
             "media": {
               "svg": "media/cube.svg",
-              "altText": "Cube OSS"
+              "altText": "%productName%"
             },
             "completionEvents": [
               "onCommand:cube.setApiKey"
@@ -595,7 +595,7 @@
             "description": "%walkthrough.step.upload.description%",
             "media": {
               "svg": "media/cube.svg",
-              "altText": "Cube OSS"
+              "altText": "%productName%"
             },
             "completionEvents": [
               "onCommand:cube.uploadFile"
@@ -607,7 +607,7 @@
             "description": "%walkthrough.step.reference.description%",
             "media": {
               "svg": "media/cube.svg",
-              "altText": "Cube OSS"
+              "altText": "%productName%"
             }
           }
         ]

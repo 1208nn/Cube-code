@@ -55,5 +55,6 @@
   "tool.uploadFile": "Upload File",
   "tool.getFileUrl": "Get File URL",
   "tool.readFile": "Read File",
-  "tool.deleteFile": "Delete File"
+  "tool.deleteFile": "Delete File",
+  "productName": "Cube OSS"
 }

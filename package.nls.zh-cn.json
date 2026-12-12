@@ -55,5 +55,6 @@
   "config.insert.format.fullPath": "完整路径（文件 URL）",
   "config.insert.format.custom": "使用自定义模板",
   "config.insert.template": "“插入格式”为“自定义”时使用的模板。占位符：{bucket}、{key}（Bucket 内路径）、{name}、{url}。",
-  "command.insertFile": "在光标处插入"
+  "command.insertFile": "在光标处插入",
+  "productName": "立方存储"
 }
