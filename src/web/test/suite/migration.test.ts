@@ -82,10 +82,8 @@ suite("migrateRenamedSettings", () => {
   });
 
   test("clears legacy keys without throwing although they are unregistered", async () => {
-    // Writing a *value* to an unregistered key is rejected by VS Code ("not a
-    // registered configuration"), so a leftover value from the previous
-    // version cannot be seeded here. Clearing with `undefined` is the path
-    // the migration relies on and must stay allowed.
+    // VS Code rejects writes of values to unregistered keys; clearing with
+    // `undefined` is the path the migration relies on.
     await cfg.update(
       "convertWebp",
       undefined,

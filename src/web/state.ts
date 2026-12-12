@@ -39,9 +39,7 @@ export const setShowAllBuckets = (value: boolean): void => {
 export const getApiUrl = (): string =>
   vscode.workspace.getConfiguration("cube-oss").get<string>("api.url", "");
 
-// One-time migration for renamed settings: copy each old key's user value to
-// the new key (per scope, unless the new key is already set there), then
-// clear the old key. Idempotent; extend the table when keys are renamed.
+// Idempotent; extend the table when keys are renamed.
 const RENAMED_KEYS = [
   ["convertWebp", "webp.convert"],
   ["webpConvertible", "webp.extensions"],
@@ -53,9 +51,8 @@ const RENAMED_KEYS = [
 
 type SettingScope = "globalValue" | "workspaceValue" | "workspaceFolderValue";
 
-// Exported so the copy/clear behaviour can be unit-tested: VS Code rejects
-// writing a value to an unregistered key, so a legacy value cannot be seeded
-// through the real configuration API in tests.
+// Exported for unit tests: VS Code rejects writes to unregistered keys, so
+// legacy values cannot be seeded through the real configuration API.
 export async function migrateSettingScope(
   cfg: vscode.WorkspaceConfiguration,
   legacy: string,
@@ -70,8 +67,7 @@ export async function migrateSettingScope(
       await cfg.update(current, oldVal, target);
     await cfg.update(legacy, undefined, target);
   } catch {
-    // Read-only settings or restricted write access: keep the old value;
-    // it just stops taking effect.
+    // Read-only/restricted: keep the old value; it just stops taking effect.
   }
 }
 
@@ -82,9 +78,7 @@ export async function migrateRenamedSettings(): Promise<void> {
     target: vscode.ConfigurationTarget,
     key: SettingScope,
   ];
-  // Multi-root workspaces can keep the old key in a folder-level settings
-  // file; those values need a resource-scoped configuration to be read and
-  // written at ConfigurationTarget.WorkspaceFolder.
+  // Folder-level legacy values need a resource-scoped configuration.
   const scopes: Scope[] = [
     [root, vscode.ConfigurationTarget.Global, "globalValue"],
     [root, vscode.ConfigurationTarget.Workspace, "workspaceValue"],
