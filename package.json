@@ -174,21 +174,21 @@
     "configuration": {
       "title": "Cube OSS",
       "properties": {
-        "cube-oss.bucket": {
+        "cube-oss.bucket.default": {
           "type": "string",
           "default": "",
           "scope": "resource",
-          "markdownDescription": "%config.bucket%"
+          "markdownDescription": "%config.bucket.default%"
         },
-        "cube-oss.apiUrl": {
+        "cube-oss.api.url": {
           "type": "string",
           "default": "",
-          "markdownDescription": "%config.apiUrl%"
+          "markdownDescription": "%config.api.url%"
         },
-        "cube-oss.downloadDirectory": {
+        "cube-oss.download.directory": {
           "type": "string",
           "default": "",
-          "markdownDescription": "%config.downloadDirectory%"
+          "markdownDescription": "%config.download.directory%"
         },
         "cube-oss.webp.convert": {
           "type": "boolean",
@@ -211,10 +211,10 @@
           ],
           "markdownDescription": "%config.webp.extensions%"
         },
-        "cube-oss.useUuid": {
+        "cube-oss.filename.uuid": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "%config.useUuid%"
+          "markdownDescription": "%config.filename.uuid%"
         },
         "cube-oss.references.patterns": {
           "type": "array",
@@ -426,13 +426,13 @@
         },
         {
           "command": "cube.setFilenameKeep",
-          "when": "view == cubeExplorer && cube-oss.useUuid",
+          "when": "view == cubeExplorer && cube-oss.filename.uuid",
           "group": "2_options@1",
           "title": "%command.filenameKeep%"
         },
         {
           "command": "cube.setFilenameRandom",
-          "when": "view == cubeExplorer && !cube-oss.useUuid",
+          "when": "view == cubeExplorer && !cube-oss.filename.uuid",
           "group": "2_options@1",
           "title": "%command.filenameRandom%"
         },

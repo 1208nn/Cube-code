@@ -66,7 +66,7 @@ export function registerLanguageFeatures(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("cube-oss.references") ||
-        e.affectsConfiguration("cube-oss.apiUrl")
+        e.affectsConfiguration("cube-oss.api.url")
       ) {
         const editor = vscode.window.activeTextEditor;
         if (editor) validateNow(editor.document);

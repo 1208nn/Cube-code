@@ -27,7 +27,7 @@ export const cubeUri = (bucket: string, key: string): vscode.Uri =>
 function getMatchers() {
   const config = vscode.workspace.getConfiguration("cube-oss");
   return buildMatchers(
-    config.get("apiUrl", ""),
+    config.get("api.url", ""),
     config.get("references.patterns", []),
   );
 }

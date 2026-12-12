@@ -51,11 +51,11 @@ Manage your Cube OSS in your code.
 
 | 设置                           | 默认值                                 | 说明                                                                      |
 | ------------------------------ | -------------------------------------- | ------------------------------------------------------------------------- |
-| `cube-oss.apiUrl`              | `""`                                   | Cube OSS 后端地址                                                         |
-| `cube-oss.downloadDirectory`   | `""`                                   | 默认下载目录                                                              |
+| `cube-oss.api.url`             | `""`                                   | Cube OSS 后端地址                                                         |
+| `cube-oss.download.directory`  | `""`                                   | 默认下载目录                                                              |
 | `cube-oss.webp.convert`        | `true`                                 | 上传时转换白名单图片为 WebP                                               |
 | `cube-oss.webp.extensions`     | `.jpg/.jpeg/.png/.gif/.tif/.tiff/.bmp` | 允许转换的图片扩展名                                                      |
-| `cube-oss.useUuid`             | `false`                                | 上传文件重命名为 UUID                                                     |
+| `cube-oss.filename.uuid`       | `false`                                | 上传文件重命名为 UUID                                                     |
 | `cube-oss.references.patterns` | `[]`                                   | 额外的文件引用正则，需用命名组 `(?<bucket>...)` 和 `(?<key>...)` 捕获路径 |
 
 ## 开发

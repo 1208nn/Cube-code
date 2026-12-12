@@ -49,7 +49,7 @@ export async function activate(
       void updateContextKeys(context).then(() => tree.refresh());
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("cube-oss.apiUrl")) {
+      if (e.affectsConfiguration("cube-oss.api.url")) {
         fsProvider.invalidateAll();
         tree.refresh();
       }

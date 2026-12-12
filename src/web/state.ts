@@ -24,7 +24,7 @@ export async function clearApiKey(
 export const getDefaultBucket = (): string =>
   vscode.workspace
     .getConfiguration("cube-oss")
-    .get<string>("bucket", "")
+    .get<string>("bucket.default", "")
     .trim();
 
 // Session-only override: show every bucket even when a default is set.
@@ -37,7 +37,7 @@ export const setShowAllBuckets = (value: boolean): void => {
 };
 
 export const getApiUrl = (): string =>
-  vscode.workspace.getConfiguration("cube-oss").get<string>("apiUrl", "");
+  vscode.workspace.getConfiguration("cube-oss").get<string>("api.url", "");
 
 // One-time migration for renamed settings: copy each old key's user value to
 // the new key (per scope, unless the new key is already set there), then
@@ -45,6 +45,10 @@ export const getApiUrl = (): string =>
 const RENAMED_KEYS = [
   ["convertWebp", "webp.convert"],
   ["webpConvertible", "webp.extensions"],
+  ["apiUrl", "api.url"],
+  ["bucket", "bucket.default"],
+  ["downloadDirectory", "download.directory"],
+  ["useUuid", "filename.uuid"],
 ] as const;
 
 type SettingScope = "globalValue" | "workspaceValue" | "workspaceFolderValue";
@@ -107,10 +111,10 @@ export async function migrateRenamedSettings(): Promise<void> {
 export function syncToggleContextKeys(): void {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   const convertWebp = cfg.get<boolean>("webp.convert", true);
-  const useUuid = cfg.get<boolean>("useUuid", false);
+  const useUuid = cfg.get<boolean>("filename.uuid", false);
   void vscode.commands.executeCommand(
     "setContext",
-    "cube-oss.useUuid",
+    "cube-oss.filename.uuid",
     useUuid,
   );
   void vscode.commands.executeCommand(

@@ -139,10 +139,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("cube-oss.webp.convert") ||
-        e.affectsConfiguration("cube-oss.useUuid")
+        e.affectsConfiguration("cube-oss.filename.uuid")
       )
         syncToggleContextKeys();
-      if (e.affectsConfiguration("cube-oss.bucket")) {
+      if (e.affectsConfiguration("cube-oss.bucket.default")) {
         syncDefaultBucket();
         tree.refresh();
       }
@@ -197,7 +197,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     await vscode.workspace
       .getConfiguration("cube-oss")
       .update(
-        "bucket",
+        "bucket.default",
         bucket,
         vscode.workspace.workspaceFolders?.length
           ? vscode.ConfigurationTarget.Workspace
@@ -314,7 +314,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       if (url === undefined) return;
       await vscode.workspace
         .getConfiguration("cube-oss")
-        .update("apiUrl", url.trim(), vscode.ConfigurationTarget.Global);
+        .update("api.url", url.trim(), vscode.ConfigurationTarget.Global);
       tree.refresh();
       await vscode.window.showInformationMessage(
         vscode.l10n.t("Cube: API URL saved."),
@@ -378,8 +378,8 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 
     // Each toggle shows only while the opposite mode is active, so clicking
     // switches the mode and the menu re-renders.
-    reg("cube.setFilenameKeep", () => setBool("useUuid", false)),
-    reg("cube.setFilenameRandom", () => setBool("useUuid", true)),
+    reg("cube.setFilenameKeep", () => setBool("filename.uuid", false)),
+    reg("cube.setFilenameRandom", () => setBool("filename.uuid", true)),
     reg("cube.setFormatWebp", () => setBool("webp.convert", true)),
     reg("cube.setFormatKeep", () => setBool("webp.convert", false)),
 
@@ -711,7 +711,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 function defaultDownloadUri(name: string): vscode.Uri {
   const dir = vscode.workspace
     .getConfiguration("cube-oss")
-    .get<string>("downloadDirectory", "")
+    .get<string>("download.directory", "")
     .trim();
   if (dir) return vscode.Uri.file(`${dir.replace(/[\\/]+$/, "")}/${name}`);
   const folder = vscode.workspace.workspaceFolders?.[0];

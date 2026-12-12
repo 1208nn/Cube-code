@@ -12,7 +12,7 @@ export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   return {
     convertWebp: cfg.get<boolean>("webp.convert", true),
-    useUuid: cfg.get<boolean>("useUuid", false),
+    useUuid: cfg.get<boolean>("filename.uuid", false),
   };
 }
 
