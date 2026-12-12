@@ -653,5 +653,11 @@
   "engines": {
     "vscode": "^1.146.0"
   },
-  "icon": "media/icon.png"
+  "icon": "media/icon.png",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "%extension.untrustedWorkspaces%"
+    }
+  }
 }

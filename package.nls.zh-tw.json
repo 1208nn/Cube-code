@@ -6,6 +6,7 @@
   "config.downloadDirectory": "預設下載目錄。",
   "config.webpConvertible": "開啟 WebP 轉換時，僅這些副檔名的圖片會被轉換。",
   "config.convertWebp": "開啟後，上傳時白名單內的圖片會轉換為 WebP。",
+  "extension.untrustedWorkspaces": "擴充功能只讀寫遠端物件儲存，從不執行來自工作區的程式碼。",
   "config.useUuid": "開啟後，上傳檔案會使用 UUID 重新命名。",
   "config.references.patterns": "用於識別 Cube OSS 檔案參照的額外規則運算式，會附加到預設公開網址比對之後。每個運算式需以命名分組 (?<bucket>...) 與 (?<key>...) 擷取路徑。滑鼠懸停預覽遠端圖片需要 HTTPS 的 API 位址。",
   "view.explorer": "檔案總管",
