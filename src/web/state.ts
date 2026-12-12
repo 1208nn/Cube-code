@@ -39,10 +39,74 @@ export const setShowAllBuckets = (value: boolean): void => {
 export const getApiUrl = (): string =>
   vscode.workspace.getConfiguration("cube-oss").get<string>("apiUrl", "");
 
+// One-time migration for renamed settings: copy each old key's user value to
+// the new key (per scope, unless the new key is already set there), then
+// clear the old key. Idempotent; extend the table when keys are renamed.
+const RENAMED_KEYS = [
+  ["convertWebp", "webp.convert"],
+  ["webpConvertible", "webp.extensions"],
+] as const;
+
+type SettingScope = "globalValue" | "workspaceValue" | "workspaceFolderValue";
+
+// Exported so the copy/clear behaviour can be unit-tested: VS Code rejects
+// writing a value to an unregistered key, so a legacy value cannot be seeded
+// through the real configuration API in tests.
+export async function migrateSettingScope(
+  cfg: vscode.WorkspaceConfiguration,
+  legacy: string,
+  current: string,
+  target: vscode.ConfigurationTarget,
+  scope: SettingScope,
+): Promise<void> {
+  const oldVal = cfg.inspect<unknown>(legacy)?.[scope];
+  if (oldVal === undefined) return;
+  try {
+    if (cfg.inspect<unknown>(current)?.[scope] === undefined)
+      await cfg.update(current, oldVal, target);
+    await cfg.update(legacy, undefined, target);
+  } catch {
+    // Read-only settings or restricted write access: keep the old value;
+    // it just stops taking effect.
+  }
+}
+
+export async function migrateRenamedSettings(): Promise<void> {
+  const root = vscode.workspace.getConfiguration("cube-oss");
+  // Multi-root workspaces can keep the old key in a folder-level settings
+  // file; those values need a resource-scoped configuration to be read and
+  // written at ConfigurationTarget.WorkspaceFolder.
+  const targets: {
+    cfg: vscode.WorkspaceConfiguration;
+    target: vscode.ConfigurationTarget;
+    scope: SettingScope;
+  }[] = [
+    {
+      cfg: root,
+      target: vscode.ConfigurationTarget.Global,
+      scope: "globalValue",
+    },
+    {
+      cfg: root,
+      target: vscode.ConfigurationTarget.Workspace,
+      scope: "workspaceValue",
+    },
+    ...(vscode.workspace.workspaceFolders ?? []).map((folder) => ({
+      cfg: vscode.workspace.getConfiguration("cube-oss", folder.uri),
+      target: vscode.ConfigurationTarget.WorkspaceFolder,
+      scope: "workspaceFolderValue" as const,
+    })),
+  ];
+
+  for (const { cfg, target, scope } of targets)
+    for (const [legacy, current] of RENAMED_KEYS)
+      await migrateSettingScope(cfg, legacy, current, target, scope);
+}
+
 // Drive view-title toggles via `when` context keys.
 export function syncToggleContextKeys(): void {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
-  const convertWebp = cfg.get<boolean>("convertWebp", true);
+  const convertWebp = cfg.get<boolean>("webp.convert", true);
   const useUuid = cfg.get<boolean>("useUuid", false);
   void vscode.commands.executeCommand(
     "setContext",
@@ -51,7 +115,7 @@ export function syncToggleContextKeys(): void {
   );
   void vscode.commands.executeCommand(
     "setContext",
-    "cube-oss.convertWebp",
+    "cube-oss.webp.convert",
     convertWebp,
   );
 }

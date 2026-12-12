@@ -11,7 +11,7 @@ import { CubeTreeProvider } from "./tree";
 export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   return {
-    convertWebp: cfg.get<boolean>("convertWebp", true),
+    convertWebp: cfg.get<boolean>("webp.convert", true),
     useUuid: cfg.get<boolean>("useUuid", false),
   };
 }
@@ -19,7 +19,7 @@ export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
 export function webpConvertibleRegex(): RegExp {
   const exts = vscode.workspace
     .getConfiguration("cube-oss")
-    .get<string[]>("webpConvertible") ?? [
+    .get<string[]>("webp.extensions") ?? [
     ".jpg",
     ".jpeg",
     ".png",

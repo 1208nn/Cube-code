@@ -190,7 +190,12 @@
           "default": "",
           "markdownDescription": "%config.downloadDirectory%"
         },
-        "cube-oss.webpConvertible": {
+        "cube-oss.webp.convert": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%config.webp.convert%"
+        },
+        "cube-oss.webp.extensions": {
           "type": "array",
           "items": {
             "type": "string"
@@ -204,12 +209,7 @@
             ".tiff",
             ".bmp"
           ],
-          "markdownDescription": "%config.webpConvertible%"
-        },
-        "cube-oss.convertWebp": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "%config.convertWebp%"
+          "markdownDescription": "%config.webp.extensions%"
         },
         "cube-oss.useUuid": {
           "type": "boolean",
@@ -438,13 +438,13 @@
         },
         {
           "command": "cube.setFormatWebp",
-          "when": "view == cubeExplorer && !cube-oss.convertWebp",
+          "when": "view == cubeExplorer && !cube-oss.webp.convert",
           "group": "2_options@2",
           "title": "%command.formatWebp%"
         },
         {
           "command": "cube.setFormatKeep",
-          "when": "view == cubeExplorer && cube-oss.convertWebp",
+          "when": "view == cubeExplorer && cube-oss.webp.convert",
           "group": "2_options@2",
           "title": "%command.formatKeep%"
         },

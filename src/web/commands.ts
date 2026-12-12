@@ -138,7 +138,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
-        e.affectsConfiguration("cube-oss.convertWebp") ||
+        e.affectsConfiguration("cube-oss.webp.convert") ||
         e.affectsConfiguration("cube-oss.useUuid")
       )
         syncToggleContextKeys();
@@ -380,8 +380,8 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     // switches the mode and the menu re-renders.
     reg("cube.setFilenameKeep", () => setBool("useUuid", false)),
     reg("cube.setFilenameRandom", () => setBool("useUuid", true)),
-    reg("cube.setFormatWebp", () => setBool("convertWebp", true)),
-    reg("cube.setFormatKeep", () => setBool("convertWebp", false)),
+    reg("cube.setFormatWebp", () => setBool("webp.convert", true)),
+    reg("cube.setFormatKeep", () => setBool("webp.convert", false)),
 
     reg("cube.openSettings", async () => {
       await vscode.commands.executeCommand(

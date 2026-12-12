@@ -7,6 +7,7 @@ import { registerLanguageFeatures } from "./language";
 import {
   getApiKey,
   getApiUrl,
+  migrateRenamedSettings,
   syncToggleContextKeys,
   updateContextKeys,
 } from "./state";
@@ -15,6 +16,9 @@ import { CubeDragDropController, CubeTreeProvider } from "./tree";
 export async function activate(
   context: vscode.ExtensionContext,
 ): Promise<void> {
+  // Finish any setting-key migration before anything reads configuration.
+  await migrateRenamedSettings();
+
   const client = new CubeClient(getApiUrl, () => getApiKey(context));
 
   const tree = new CubeTreeProvider(
