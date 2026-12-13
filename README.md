@@ -6,7 +6,7 @@
 
 [![Version](https://img.shields.io/github/package-json/v/1208nn/Cube-code.svg?style=flat-square)](package.json)
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/Shy.cube-oss.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
-[![Cube-code Release](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml/badge.svg?style=flat-square)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
+[![Cube-code Release](https://img.shields.io/github/actions/workflow/status/1208nn/Cube-code/publish.yml?style=flat-square)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?style=flat-square)](https://www.typescriptlang.org)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg?style=flat-square)](LICENSE)
 
