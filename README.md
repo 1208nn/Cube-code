@@ -4,11 +4,11 @@
   <img src="media/icon.png" alt="Cube OSS logo" width="160" />
 </p>
 
-[![Version](https://img.shields.io/github/package-json/v/1208nn/Cube-code.svg)](package.json)
-[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/Shy.cube-oss.svg)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
-[![Cube-code Release](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml/badge.svg)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg)](https://www.typescriptlang.org)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg)](LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/1208nn/Cube-code.svg?style=flat-square)](package.json)
+[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/Shy.cube-oss.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
+[![Cube-code Release](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml/badge.svg?style=flat-square)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?style=flat-square)](https://www.typescriptlang.org)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg?style=flat-square)](LICENSE)
 
 在 Visual Studio Code 中管理 Cube OSS：以树形浏览 Bucket 和文件，上传、下载、重命名、删除，在代码里直接补全和预览 OSS 文件引用，还能把文件操作交给 AI 助手（如 Copilot Chat）完成。
 
