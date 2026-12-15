@@ -83,7 +83,7 @@ export class CubeClient implements StorageBackend {
   private baseUrl(): string {
     const url = this.getApiUrl().trim();
     if (!url) throw new ConfigError();
-    return url.endsWith("/") ? url : url + "/";
+    return url.endsWith("/") ? url : `${url}/`;
   }
 
   // XHR is the only browser API that reports upload progress; fetch cannot.
@@ -142,7 +142,7 @@ export class CubeClient implements StorageBackend {
     init?: RequestInit,
     onUploadProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
-  ): Promise<T> {
+  ): Promise<T | undefined> {
     const key = await this.getKey();
     if (!key) throw new AuthError();
 
@@ -190,7 +190,7 @@ export class CubeClient implements StorageBackend {
         resp.status,
       );
 
-    return wrap?.data as T;
+    return wrap?.data;
   }
 
   async listBuckets(): Promise<string[]> {

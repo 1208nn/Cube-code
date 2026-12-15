@@ -1,8 +1,8 @@
-import * as vscode from "vscode";
-import { CubeClient, StorageBackend } from "./api";
+import type * as vscode from "vscode";
+import type { StorageBackend } from "./api";
+import { CubeClient } from "./api";
+import type { BackendConfig, BucketRef } from "./state";
 import {
-  BackendConfig,
-  BucketRef,
   apiKeySecret,
   backendNameFromUrl,
   getBackends,
@@ -62,7 +62,7 @@ export class BackendRegistry {
   resolveBucketRef(
     ref: BucketRef,
   ): { backendId: string; bucket: string } | undefined {
-    const backend = this.pick(ref.backend || undefined);
+    const backend = this.pick(ref.backend);
     return backend && { backendId: backend.id, bucket: ref.bucket };
   }
 

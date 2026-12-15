@@ -14,14 +14,16 @@ export const getBackends = (): BackendConfig[] => {
     .getConfiguration("cube-oss")
     .get<unknown>("backends");
   // Hand-edited settings can hold anything; a non-array would break callers.
-  return Array.isArray(list)
-    ? (list as BackendConfig[]).filter(
-        (b) =>
-          typeof b?.id === "string" &&
-          typeof b?.name === "string" &&
-          typeof b?.url === "string",
-      )
-    : [];
+  const isBackend = (b: unknown): b is BackendConfig => {
+    if (typeof b !== "object" || b === null) return false;
+    const { id, name, url } = b as Record<string, unknown>;
+    return (
+      typeof id === "string" &&
+      typeof name === "string" &&
+      typeof url === "string"
+    );
+  };
+  return Array.isArray(list) ? list.filter(isBackend) : [];
 };
 
 export const apiKeySecret = (id: string): string => `cube.apiKey.${id}`;

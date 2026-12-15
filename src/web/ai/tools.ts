@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
-import { AuthError, ConfigError, FileMeta, StorageBackend } from "../api";
-import { BackendRegistry } from "../backends";
+import type { FileMeta, StorageBackend } from "../api";
+import { AuthError, ConfigError } from "../api";
+import type { BackendRegistry } from "../backends";
 import { formatBytes, parentLocation } from "../util";
 import { getPrefs, webpConvertibleRegex } from "../upload";
 
@@ -89,9 +90,10 @@ async function findUploadedKey(
         m.object_key === expected || m.object_key?.endsWith(`/${fileName}`),
     );
     if (named?.object_key) return named.object_key;
+    // fresh may be empty
     const newest = [...fresh].sort((a, b) =>
       (b.last_modified ?? "").localeCompare(a.last_modified ?? ""),
-    )[0];
+    )[0] as FileMeta | undefined;
     if (newest?.object_key) return newest.object_key;
   } catch {
     // Fall through to the predictable key below.
@@ -110,7 +112,7 @@ export function registerAiTools(deps: {
     fn: (backend: StorageBackend, input: I) => string | Promise<string>,
   ): Promise<vscode.LanguageModelToolResult> => {
     try {
-      const backend = registry.get(options.input.backend || undefined);
+      const backend = registry.get(options.input.backend);
       if (!backend) return textResult(noBackendText(options.input.backend));
       return textResult(await fn(backend, options.input));
     } catch (e) {
@@ -169,7 +171,7 @@ export function registerAiTools(deps: {
           if (fileUri !== undefined && text === undefined) {
             const uri = vscode.Uri.parse(fileUri, true);
             data = await vscode.workspace.fs.readFile(uri);
-            name = fileName || uri.path.split("/").pop() || "file";
+            name = fileName ?? uri.path.split("/").pop() ?? "file";
           } else if (text !== undefined && fileUri === undefined) {
             if (!fileName)
               return vscode.l10n.t("Cube: text upload requires fileName.");
@@ -187,7 +189,7 @@ export function registerAiTools(deps: {
           const known = new Set(
             (await backend.listFiles(bucket, location).catch(() => []))
               .map((m) => m.object_key)
-              .filter((k): k is string => !!k),
+              .filter((k): k is string => Boolean(k)),
           );
           await backend.upload(bucket, location, name, data, {
             convertWebp,

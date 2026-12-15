@@ -1,12 +1,12 @@
 import * as vscode from "vscode";
-import { StorageBackend } from "./api";
+import type { StorageBackend } from "./api";
 import {
   abortSignal,
   escapeRegExp,
   withFileProgress,
   withTransfer,
 } from "./util";
-import { CubeTreeProvider } from "./tree";
+import type { CubeTreeProvider } from "./tree";
 
 export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
@@ -26,7 +26,7 @@ export function webpConvertibleRegex(): RegExp {
   const parts = exts
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
-    .map((ext) => escapeRegExp(ext.startsWith(".") ? ext : "." + ext));
+    .map((ext) => escapeRegExp(ext.startsWith(".") ? ext : `.${ext}`));
   // An empty whitelist must match nothing, not everything.
   if (!parts.length) return /$^/;
   return new RegExp(`(${parts.join("|")})$`, "i");
@@ -34,7 +34,7 @@ export function webpConvertibleRegex(): RegExp {
 
 export const fileItems = (uris: readonly vscode.Uri[]) =>
   uris.map((uri) => ({
-    name: uri.path.split("/").pop() || "file",
+    name: uri.path.split("/").pop() ?? "file",
     read: async () => vscode.workspace.fs.readFile(uri),
   }));
 
@@ -72,7 +72,7 @@ export async function uploadFiles(
     );
     if (choice !== uploadAnyway) return;
   }
-  const dest = `${bucket}${location ? "/" + location : ""}`;
+  const dest = `${bucket}${location ? `/${location}` : ""}`;
   let done: boolean;
   try {
     done = await withTransfer(

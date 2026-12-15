@@ -1,6 +1,6 @@
 import * as assert from "assert";
-import { FileMeta, StorageBackend } from "../../api";
-import { BackendRegistry } from "../../backends";
+import type { FileMeta, StorageBackend } from "../../api";
+import type { BackendRegistry } from "../../backends";
 import { CubeTreeProvider } from "../../tree";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

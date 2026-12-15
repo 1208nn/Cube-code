@@ -74,7 +74,9 @@ export function abortSignal(
   const subs: vscode.Disposable[] = [];
   const abort = () => {
     controller.abort();
-    subs.forEach((s) => s.dispose());
+    subs.forEach((s) => {
+      s.dispose();
+    });
   };
   for (const token of tokens) {
     if (!token) continue;

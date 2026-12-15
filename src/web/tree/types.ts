@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { FileMeta } from "../api";
+import type { FileMeta } from "../api";
 
 export type CubeNode =
   | { kind: "backend"; backendId: string; name: string }

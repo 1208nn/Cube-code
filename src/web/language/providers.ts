@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
-import { ConfigError, StorageBackend } from "../api";
-import { BackendRegistry } from "../backends";
+import type { StorageBackend } from "../api";
+import { ConfigError } from "../api";
+import type { BackendRegistry } from "../backends";
 import { formatBytes } from "../util";
-import { buildMatchers, CubeRef, decode, extractRefs } from "./scanner";
+import type { CubeRef } from "./scanner";
+import { buildMatchers, decode, extractRefs } from "./scanner";
 
 export interface LanguageDeps {
   registry: BackendRegistry;
@@ -79,7 +81,7 @@ type StatResult = { backend: StorageBackend; stat: vscode.FileStat };
 /** Owned refs try only their backend; ownerless (custom pattern) ones try each.
  * Throws the last error; no candidate at all = unconfigured (ConfigError). */
 async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
-  let lastError: unknown;
+  let lastError: Error | undefined;
   const ids = ref.backendId
     ? [ref.backendId]
     : deps.registry.list().map((b) => b.id);
@@ -95,7 +97,7 @@ async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
         ),
       };
     } catch (e) {
-      lastError = e;
+      lastError = e instanceof Error ? e : new Error(String(e));
     }
   }
   throw lastError ?? new ConfigError();
@@ -250,7 +252,7 @@ export function registerProviders(
             );
           }),
         );
-        return links.filter((l): l is vscode.DocumentLink => !!l);
+        return links.filter((l): l is vscode.DocumentLink => Boolean(l));
       },
     }),
 
@@ -324,7 +326,7 @@ export async function validateDocument(
   collection: vscode.DiagnosticCollection,
   document: vscode.TextDocument,
 ): Promise<void> {
-  const version = document.version;
+  const { version } = document;
   const refs = extractRefs(document.getText(), getMatchers(deps));
   const tasks = refs.map((ref) => async () => {
     try {

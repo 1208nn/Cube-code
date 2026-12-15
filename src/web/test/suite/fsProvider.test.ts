@@ -1,7 +1,8 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
-import { ApiError, FileMeta, StorageBackend } from "../../api";
-import { BackendRegistry } from "../../backends";
+import type { FileMeta, StorageBackend } from "../../api";
+import { ApiError } from "../../api";
+import type { BackendRegistry } from "../../backends";
 import { CubeFileSystemProvider } from "../../fs/provider";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -40,12 +41,11 @@ suite("CubeFileSystemProvider save", () => {
     const info = vscode.window.showInformationMessage;
     const error = vscode.window.showErrorMessage;
     const state = { prompted: false };
-    vscode.window.showInformationMessage = (async () => {
+    vscode.window.showInformationMessage = async () => {
       state.prompted = true;
       return vscode.l10n.t("Force Overwrite");
-    }) as typeof vscode.window.showInformationMessage;
-    vscode.window.showErrorMessage = (async () =>
-      undefined) as typeof vscode.window.showErrorMessage;
+    };
+    vscode.window.showErrorMessage = async () => undefined;
     return {
       prompted: () => state.prompted,
       restore: () => {

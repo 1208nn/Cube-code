@@ -1,10 +1,12 @@
 import * as vscode from "vscode";
-import { BackendRegistry } from "../backends";
-import { CubeFileSystemProvider } from "../fs/provider";
-import { fileItems, UploadItem, uploadFiles } from "../upload";
+import type { BackendRegistry } from "../backends";
+import type { CubeFileSystemProvider } from "../fs/provider";
+import type { UploadItem } from "../upload";
+import { fileItems, uploadFiles } from "../upload";
 import { parentLocation } from "../util";
-import { CubeNode, nodeKey, nodeUriString } from "./types";
-import { CubeTreeProvider } from "./provider";
+import type { CubeNode } from "./types";
+import { nodeKey, nodeUriString } from "./types";
+import type { CubeTreeProvider } from "./provider";
 
 // Drop => upload; drag from tree => real files the OS can save anywhere.
 export class CubeDragDropController implements vscode.TreeDragAndDropController<CubeNode> {

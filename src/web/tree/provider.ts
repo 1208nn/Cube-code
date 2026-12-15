@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
-import { FileMeta } from "../api";
-import { BackendRegistry } from "../backends";
+import type { FileMeta } from "../api";
+import type { BackendRegistry } from "../backends";
 import { getDefaultBucketRef, shouldShowAllBuckets } from "../state";
 import {
   cachedListing,
@@ -8,7 +8,8 @@ import {
   formatBytes,
   invalidateDirCache,
 } from "../util";
-import { CubeNode, nodeKey, nodeUri } from "./types";
+import type { CubeNode } from "./types";
+import { nodeKey, nodeUri } from "./types";
 
 const TREE_SPEC = {
   backend: ["server", "backend"],
@@ -122,7 +123,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       return { kind: "dir", backendId, bucket, path };
     }
     const path =
-      meta.object_key || (location ? `${location}/${meta.name}` : meta.name);
+      meta.object_key ?? (location ? `${location}/${meta.name}` : meta.name);
     return { kind: "file", backendId, bucket, path, meta };
   }
 

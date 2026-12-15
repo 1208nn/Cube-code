@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
-import { ApiError, FileMeta, StorageBackend } from "../api";
-import { BackendRegistry } from "../backends";
+import type { FileMeta, StorageBackend } from "../api";
+import { ApiError } from "../api";
+import type { BackendRegistry } from "../backends";
 import {
   cachedListing,
   dirCacheKey,
@@ -194,6 +195,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   // #endregion
 
   // #region Write
+  // eslint-disable-next-line @typescript-eslint/require-await -- VS Code 接口要求返回 Promise，实际是 fire-and-forget
   async writeFile(
     uri: vscode.Uri,
     content: Uint8Array,
@@ -226,7 +228,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
 
-    while (true) {
+    for (;;) {
       const latest = this.pendingWrites.get(pendingKey);
       if (!latest) return;
       try {

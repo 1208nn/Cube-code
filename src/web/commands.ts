@@ -1,18 +1,19 @@
 import * as vscode from "vscode";
-import { AuthError, ConfigError, StorageBackend } from "./api";
-import { BackendRegistry } from "./backends";
+import type { StorageBackend } from "./api";
+import { AuthError, ConfigError } from "./api";
+import type { BackendRegistry } from "./backends";
+import type { BackendConfig, BucketRef } from "./state";
 import {
-  BackendConfig,
-  BucketRef,
   getDefaultBucketRef,
   setDefaultBucketRef,
   setShowAllBuckets,
   syncToggleContextKeys,
   updateSetting,
 } from "./state";
-import { CubeNode, nodeKey, nodeUri } from "./tree";
-import { CubeTreeProvider } from "./tree";
-import { CubeFileSystemProvider } from "./fs/provider";
+import type { CubeNode } from "./tree";
+import { nodeKey, nodeUri } from "./tree";
+import type { CubeTreeProvider } from "./tree";
+import type { CubeFileSystemProvider } from "./fs/provider";
 import { fileItems, uploadFiles } from "./upload";
 import {
   abortSignal,
@@ -23,7 +24,7 @@ import {
 } from "./util";
 
 // #region Helpers
-type CommandFn = (...args: any[]) => unknown;
+type CommandFn = (...args: never[]) => unknown;
 
 type Dest = { backendId: string; bucket: string; location: string };
 
@@ -52,17 +53,17 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const syncDefaultBucket = () => {
     const ref = getDefaultBucketRef();
     const resolved = ref && registry.resolveBucketRef(ref);
-    treeView.title = resolved?.bucket || viewTitle;
+    treeView.title = resolved?.bucket ?? viewTitle;
     void vscode.commands.executeCommand(
       "setContext",
       "cube-oss.hasDefaultBucket",
-      !!resolved,
+      Boolean(resolved),
     );
   };
   syncDefaultBucket();
 
   const reg = (name: string, fn: CommandFn) =>
-    vscode.commands.registerCommand(name, async (...args: any[]) => {
+    vscode.commands.registerCommand(name, async (...args: never[]) => {
       try {
         return await fn(...args);
       } catch (e) {
@@ -125,7 +126,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     const tabs = vscode.window.tabGroups.all
       .flatMap((g) => g.tabs)
       .filter((tab) =>
-        uris.has((tab.input as { uri?: vscode.Uri })?.uri?.toString() ?? ""),
+        uris.has((tab.input as { uri?: vscode.Uri }).uri?.toString() ?? ""),
       );
     if (tabs.length) await vscode.window.tabGroups.close(tabs);
   };
@@ -313,7 +314,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           (_, p: "bucket" | "key" | "name" | "url") =>
             ({ bucket: t.bucket, key, name: t.meta.name, url })[p],
         );
-      default:
+      case "relativePath":
         return key;
     }
   };
@@ -376,11 +377,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
           v.trim() ? undefined : vscode.l10n.t("URL cannot be empty"),
         ignoreFocusOut: true,
       });
-      if (url === undefined || !url.trim()) return;
+      if (!url?.trim()) return;
       const backend = await registry.addBackend(name, url);
       const key = await askApiKey(backend.name);
-      if (key !== undefined && key.trim())
-        await registry.setApiKey(backend.id, key.trim());
+      if (key?.trim()) await registry.setApiKey(backend.id, key.trim());
       await refreshAndNotify(
         vscode.l10n.t("Cube: Backend {0} added.", backend.name),
       );
@@ -499,7 +499,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       const uris = await pickLocalFiles(
         vscode.l10n.t(
           "Upload to {0}",
-          `${bucket}${location ? "/" + location : ""}`,
+          `${bucket}${location ? `/${location}` : ""}`,
         ),
       );
       if (!uris?.length) return;
@@ -515,7 +515,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         title: vscode.l10n.t("Cube: New Folder"),
         prompt: vscode.l10n.t(
           "Create a folder under {0} (folders are created with the uploaded files)",
-          `${bucket}/${base ? base + "/" : ""}`,
+          `${bucket}/${base ? `${base}/` : ""}`,
         ),
         validateInput: (v) => {
           if (!v.trim()) return vscode.l10n.t("Folder name cannot be empty");
@@ -826,7 +826,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       },
     ),
 
-    reg("cube.openFile", async (node: CubeNode) => {
+    reg("cube.openFile", async (node?: CubeNode) => {
       if (node?.kind !== "file") return;
       // Keep focus in the tree so a fast open doesn't break Ctrl/Shift multi-select.
       await vscode.commands.executeCommand("vscode.open", nodeUri(node), {

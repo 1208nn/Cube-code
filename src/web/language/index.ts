@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
+import type { LanguageDeps } from "./providers";
 import {
   invalidateStatCache,
-  LanguageDeps,
   MAX_DOCUMENT_CHARS,
   registerProviders,
   validateDocument,
