@@ -41,14 +41,43 @@ export class ConfigError extends Error {
   }
 }
 
-const OK_CODE = 200;
-
 const abortError = () => new DOMException("Aborted", "AbortError");
 
-export class CubeClient {
+/** One configured storage connection; 0.7.0 adds non-Cube implementations. */
+export interface StorageBackend {
+  readonly id: string;
+  listBuckets(): Promise<string[]>;
+  listFiles(bucket: string, location: string): Promise<FileMeta[]>;
+  upload(
+    bucket: string,
+    location: string,
+    fileName: string,
+    data: Uint8Array,
+    opts?: { convertWebp?: boolean; useUuid?: boolean },
+    onProgress?: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
+  ): Promise<void>;
+  delete(bucket: string, objectKey: string): Promise<void>;
+  /** Public (unauthenticated) file URL. */
+  fileUrl(bucket: string, objectKey: string): string;
+  /** Public (unauthenticated) image thumbnail URL. */
+  thumbnailUrl(bucket: string, objectKey: string): string;
+  download(
+    bucket: string,
+    objectKey: string,
+    onProgress?: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
+    fallbackTotal?: number,
+    /** Stop reading past this many bytes; callers detect truncation by length. */
+    limitBytes?: number,
+  ): Promise<Uint8Array>;
+}
+
+export class CubeClient implements StorageBackend {
   constructor(
     private readonly getApiUrl: () => string,
     private readonly getKey: () => Promise<string | undefined>,
+    readonly id = "",
   ) {}
 
   private baseUrl(): string {
@@ -67,18 +96,38 @@ export class CubeClient {
   ): Promise<Response> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
+      // Stall watchdog instead of a hard total timeout: slow-but-flowing
+      // uploads survive, a connection that stops sending bytes doesn't.
+      const STALL_MS = 60_000;
+      const RESPONSE_MS = 300_000;
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      let stalled = false;
+      const arm = (ms: number) => {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(() => {
+          stalled = true;
+          xhr.abort();
+        }, ms);
+      };
       xhr.open(init?.method ?? "POST", url.toString());
       headers.forEach((value, name) => xhr.setRequestHeader(name, value));
+      if (signal?.aborted) return reject(abortError());
+      arm(STALL_MS);
       xhr.upload.onprogress = (e) => {
+        arm(STALL_MS);
         if (e.lengthComputable) onProgress(e.loaded, e.total);
       };
+      xhr.upload.onloadend = () => arm(RESPONSE_MS);
       const onAbort = () => xhr.abort();
-      xhr.onloadend = () => signal?.removeEventListener("abort", onAbort);
-      if (signal) {
-        if (signal.aborted) return reject(abortError());
-        signal.addEventListener("abort", onAbort, { once: true });
-      }
-      xhr.onabort = () => reject(abortError());
+      xhr.onloadend = () => {
+        signal?.removeEventListener("abort", onAbort);
+        clearTimeout(watchdog);
+      };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      // The watchdog aborts through the same path as user cancellation,
+      // but must surface as a plain failure, not a cancel.
+      xhr.onabort = () =>
+        reject(stalled ? new Error("Request timed out") : abortError());
       xhr.onerror = () => reject(new Error("Network error"));
       xhr.onload = () => {
         if (!xhr.status) return reject(new Error("Network error"));
@@ -107,7 +156,7 @@ export class CubeClient {
         : await fetch(url, { ...init, headers, signal });
     } catch (e) {
       if (isAbortError(e)) throw e;
-      throw new ConfigError(
+      throw new Error(
         vscode.l10n.t(
           "Network error: {0}",
           e instanceof Error ? e.message : String(e),
@@ -127,7 +176,9 @@ export class CubeClient {
         );
       }
 
-    if (wrap && wrap.code !== OK_CODE)
+    // Any JSON that isn't the server's wrap is not success — HTTP 200 from a
+    // proxy/gateway error page would otherwise read as a fake upload.
+    if (wrap && wrap.code !== 200)
       throw new ApiError(
         wrap.msg || vscode.l10n.t("Request failed (code {0})", wrap.code),
         wrap.code,
@@ -205,6 +256,7 @@ export class CubeClient {
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
     fallbackTotal = 0,
+    limitBytes?: number,
   ): Promise<Uint8Array> {
     const url = this.fileUrl(bucket, objectKey);
     let resp: Response;
@@ -225,26 +277,46 @@ export class CubeClient {
         resp.status,
       );
 
-    if (!onProgress || !resp.body)
-      return new Uint8Array(await resp.arrayBuffer());
+    // Stream when progress is wanted or the read is capped; arrayBuffer would
+    // load the whole file into memory before the limit is applied.
+    if (!resp.body || (!onProgress && limitBytes === undefined)) {
+      const buf = await resp.arrayBuffer();
+      // +1 lets callers detect truncation via length.
+      return new Uint8Array(
+        limitBytes === undefined ? buf : buf.slice(0, limitBytes + 1),
+      );
+    }
 
     // total 0 = unknown size; onProgress still reports received bytes.
     const total = Number(resp.headers.get("content-length")) || fallbackTotal;
     const reader = resp.body.getReader();
     const chunks: Uint8Array[] = [];
     let loaded = 0;
+    let truncated = false;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value);
       loaded += value.byteLength;
-      onProgress(loaded, total);
+      onProgress?.(loaded, total);
+      // Bound memory for read-only consumers; no progress past the limit.
+      // `>` (not `>=`) keeps the limit+1 truncation-marker contract of the
+      // non-streaming path even when a chunk lands exactly on the limit.
+      if (limitBytes !== undefined && loaded > limitBytes) {
+        truncated = true;
+        break;
+      }
     }
-    const bytes = new Uint8Array(loaded);
+    if (truncated) await reader.cancel().catch(() => {});
+    const capped =
+      limitBytes === undefined ? loaded : Math.min(loaded, limitBytes + 1);
+    const bytes = new Uint8Array(capped);
     let offset = 0;
     for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
+      if (offset >= capped) break;
+      const part = chunk.subarray(0, capped - offset);
+      bytes.set(part, offset);
+      offset += part.byteLength;
     }
     return bytes;
   }

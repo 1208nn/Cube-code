@@ -27,7 +27,7 @@ Manage your Cube OSS in your code.
 ## 快速开始
 
 1. 在 VS Code 扩展市场安装 **Cube OSS Storage**（`Shy.cube-oss`）。
-2. 打开活动栏的 Cube OSS 视图，点击欢迎页的 **Set API URL** 填写后端地址，再点击 **Set API Key** 填写密钥。
+2. 打开活动栏的 Cube OSS 视图，点击欢迎页的 **添加后端（Add Backend）** 填写名称与后端地址，按提示填写 API Key。
 3. 回到 Cube OSS 视图点击刷新，即可看到 Bucket 列表。
 
 > 文件链接使用公开的 OSS URL。密钥通过命令设置，不会写入设置文件。
@@ -45,18 +45,21 @@ Manage your Cube OSS in your code.
 | `Cube: Set as Default Bucket` / `Clear Default Bucket` | 设置/清除当前工作区的默认 Bucket            |
 | `Cube: Use Random File Name` / `Keep File Name`        | 切换上传时是否使用 UUID 文件名              |
 | `Cube: Convert to WebP` / `Keep Original Format`       | 切换上传时是否转换图片格式                  |
-| `Cube: More Settings...`                               | 打开扩展设置                                |
+| `Cube: Open Settings...` / 子菜单 `Settings...`        | 打开扩展设置                                |
 
 ## 配置
 
 | 设置                           | 默认值                                 | 说明                                                                      |
 | ------------------------------ | -------------------------------------- | ------------------------------------------------------------------------- |
-| `cube-oss.api.url`             | `""`                                   | Cube OSS 后端地址                                                         |
+| `cube-oss.backends`            | `[]`                                   | 已配置的 Cube OSS 后端列表，每项含 id、名称与后端地址                     |
+| `cube-oss.bucket.default`      | `{}`                                   | 当前工作区的默认 Bucket，格式为 `{ backend, bucket }`                     |
 | `cube-oss.download.directory`  | `""`                                   | 默认下载目录                                                              |
 | `cube-oss.webp.convert`        | `true`                                 | 上传时转换白名单图片为 WebP                                               |
 | `cube-oss.webp.extensions`     | `.jpg/.jpeg/.png/.gif/.tif/.tiff/.bmp` | 允许转换的图片扩展名                                                      |
 | `cube-oss.filename.uuid`       | `false`                                | 上传文件重命名为 UUID                                                     |
 | `cube-oss.references.patterns` | `[]`                                   | 额外的文件引用正则，需用命名组 `(?<bucket>...)` 和 `(?<key>...)` 捕获路径 |
+| `cube-oss.insert.format`       | `relativePath`                         | “在光标处插入”的内容：相对路径、文件 URL 或自定义模板                     |
+| `cube-oss.insert.template`     | `<NuxtImg src="{bucket}/{key}" />`     | 插入格式为“自定义”时使用的模板                                            |
 
 ## 开发
 

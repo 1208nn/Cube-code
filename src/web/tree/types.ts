@@ -2,19 +2,30 @@ import * as vscode from "vscode";
 import { FileMeta } from "../api";
 
 export type CubeNode =
-  | { kind: "bucket"; bucket: string }
-  | { kind: "dir"; bucket: string; path: string }
-  | { kind: "file"; bucket: string; path: string; meta: FileMeta };
+  | { kind: "backend"; backendId: string; name: string }
+  | { kind: "bucket"; backendId: string; bucket: string }
+  | { kind: "dir"; backendId: string; bucket: string; path: string }
+  | {
+      kind: "file";
+      backendId: string;
+      bucket: string;
+      path: string;
+      meta: FileMeta;
+    };
 
 /** Object key for a node (files/dirs). Dir keys end with '/'. */
 export function nodeKey(node: CubeNode): string {
-  if (node.kind === "bucket") return "";
+  if (node.kind === "bucket" || node.kind === "backend") return "";
   return node.path;
 }
 
+// `cube://{backendId}/{bucket}/{key}` — bucket rides in the path so keys stay
+// one segment per path component.
 export const nodeUriString = (node: CubeNode): string => {
   const key = nodeKey(node).split("/").map(encodeURIComponent).join("/");
-  return `cube://${encodeURIComponent(node.bucket)}/${key}`;
+  const bucket =
+    node.kind === "backend" ? "" : `/${encodeURIComponent(node.bucket)}`;
+  return `cube://${encodeURIComponent(node.backendId)}${bucket}/${key}`;
 };
 
 export function nodeUri(node: CubeNode): vscode.Uri {

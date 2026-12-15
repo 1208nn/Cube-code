@@ -1,15 +1,14 @@
 import * as vscode from "vscode";
 import { registerAiTools } from "./ai/tools";
-import { CubeClient } from "./api";
+import { BackendRegistry } from "./backends";
 import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { registerLanguageFeatures } from "./language";
 import {
-  getApiKey,
-  getApiUrl,
+  migrateLegacyBackend,
   migrateRenamedSettings,
+  syncBackendContext,
   syncToggleContextKeys,
-  updateContextKeys,
 } from "./state";
 import { CubeDragDropController, CubeTreeProvider } from "./tree";
 
@@ -17,17 +16,26 @@ export async function activate(
   context: vscode.ExtensionContext,
 ): Promise<void> {
   await migrateRenamedSettings();
+  try {
+    await migrateLegacyBackend(
+      vscode.workspace.getConfiguration("cube-oss"),
+      context.secrets,
+    );
+  } catch {
+    // Retry on next activation; migration is idempotent.
+  }
 
-  const client = new CubeClient(getApiUrl, () => getApiKey(context));
+  const registry = new BackendRegistry(context.secrets);
+  const syncContext = () => syncBackendContext(registry.list().length > 0);
+  syncContext();
 
-  const tree = new CubeTreeProvider(
-    client,
-    async () => !!(await getApiKey(context)),
+  const tree = new CubeTreeProvider(registry, () => registry.list().length > 0);
+  const fsProvider = new CubeFileSystemProvider(
+    registry,
+    (backendId, bucket, location) =>
+      tree.invalidate(backendId, bucket, location),
   );
-  const fsProvider = new CubeFileSystemProvider(client, (bucket, location) =>
-    tree.invalidate(bucket, location),
-  );
-  const dragDrop = new CubeDragDropController(client, tree, fsProvider);
+  const dragDrop = new CubeDragDropController(registry, tree, fsProvider);
 
   const treeView = vscode.window.createTreeView("cubeExplorer", {
     treeDataProvider: tree,
@@ -41,23 +49,31 @@ export async function activate(
     vscode.workspace.registerFileSystemProvider("cube", fsProvider, {
       isCaseSensitive: true,
     }),
-    ...registerCommands({ context, client, tree, treeView, fs: fsProvider }),
-    ...registerLanguageFeatures({ client }),
-    ...registerAiTools({ client }),
-    context.secrets.onDidChange(() => {
-      void updateContextKeys(context).then(() => tree.refresh());
+    ...registerCommands({ context, registry, tree, treeView, fs: fsProvider }),
+    ...registerLanguageFeatures({ registry, secrets: context.secrets }),
+    ...registerAiTools({
+      registry,
+      invalidate: (backendId, bucket, location) => {
+        tree.invalidate(backendId, bucket, location);
+        fsProvider.invalidate(backendId, bucket, location);
+      },
+    }),
+    context.secrets.onDidChange((e) => {
+      // Only our own keys ("cube.apiKey" legacy and "cube.apiKey.<id>");
+      // other extensions' secrets must not refresh the tree.
+      if (!e.key.startsWith("cube.apiKey")) return;
+      syncContext();
+      tree.refresh();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("cube-oss.api.url")) {
+      if (e.affectsConfiguration("cube-oss.backends")) {
         fsProvider.invalidateAll();
+        syncContext();
         tree.refresh();
       }
     }),
   );
 
-  await updateContextKeys(context);
   // Set toggle context keys so title-bar menus reflect saved settings.
   syncToggleContextKeys();
 }
-
-export function deactivate() {}

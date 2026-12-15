@@ -8,22 +8,29 @@ type ProgressCb = (e: {
   total: number;
 }) => void;
 
+const noop = () => {};
+const DATA = new Uint8Array([1]);
+const client = () =>
+  new CubeClient(
+    () => "https://oss.example.com/",
+    async () => "key",
+  );
+
 class FakeXhr {
   static nextStatus = 200;
   static progress: { loaded: number; total: number } | undefined;
   static autoLoad = true;
-  static last: FakeXhr | undefined;
 
   status = FakeXhr.nextStatus;
   responseText = "";
-  upload: { onprogress: ProgressCb | null } = { onprogress: null };
+  upload: { onprogress: ProgressCb | null; onloadend: (() => void) | null } = {
+    onprogress: null,
+    onloadend: null,
+  };
   onabort: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onload: (() => void) | null = null;
-
-  constructor() {
-    FakeXhr.last = this;
-  }
+  onloadend: (() => void) | null = null;
 
   open(): void {}
   setRequestHeader(): void {}
@@ -33,24 +40,27 @@ class FakeXhr {
         lengthComputable: true,
         ...FakeXhr.progress,
       });
-    if (FakeXhr.autoLoad) queueMicrotask(() => this.onload?.());
+    if (FakeXhr.autoLoad)
+      queueMicrotask(() => {
+        this.upload.onloadend?.();
+        this.onload?.();
+        this.onloadend?.();
+      });
   }
   abort(): void {
     this.onabort?.();
+    this.onloadend?.();
   }
 }
 
 suite("CubeClient XHR upload", () => {
   const originalXhr = globalThis.XMLHttpRequest;
-  const client = () =>
-    new CubeClient(
-      () => "https://oss.example.com/",
-      async () => "key",
-    );
-  const noop = () => {};
+  const upload = (
+    onProgress: (loaded: number, total: number) => void = noop,
+    signal?: AbortSignal,
+  ) => client().upload("bucket", "", "a.png", DATA, {}, onProgress, signal);
 
   setup(() => {
-    FakeXhr.last = undefined;
     FakeXhr.nextStatus = 200;
     FakeXhr.progress = undefined;
     FakeXhr.autoLoad = true;
@@ -63,111 +73,43 @@ suite("CubeClient XHR upload", () => {
 
   test("204 response settles instead of hanging", async () => {
     FakeXhr.nextStatus = 204;
-    await client().upload("bucket", "", "a.png", new Uint8Array([1]), {}, noop);
-    assert.ok(FakeXhr.last);
+    await upload();
   });
 
   test("forwards upload progress to the callback", async () => {
     FakeXhr.progress = { loaded: 5, total: 10 };
     const seen: [number, number][] = [];
-    await client().upload(
-      "bucket",
-      "",
-      "a.png",
-      new Uint8Array([1]),
-      {},
-      (loaded, total) => seen.push([loaded, total]),
-    );
+    await upload((loaded, total) => seen.push([loaded, total]));
     assert.deepStrictEqual(seen, [[5, 10]]);
   });
 
   test("aborted signal rejects with AbortError", async () => {
     const controller = new AbortController();
     controller.abort();
-    let caught: unknown;
-    try {
-      await client().upload(
-        "bucket",
-        "",
-        "a.png",
-        new Uint8Array([1]),
-        {},
-        noop,
-        controller.signal,
-      );
-    } catch (e) {
-      caught = e;
-    }
-    assert.strictEqual(isAbortError(caught), true);
+    await assert.rejects(upload(noop, controller.signal), isAbortError);
   });
 
   test("status 0 rejects instead of settling as 200", async () => {
     FakeXhr.nextStatus = 0;
-    let caught: unknown;
-    try {
-      await client().upload(
-        "bucket",
-        "",
-        "a.png",
-        new Uint8Array([1]),
-        {},
-        noop,
-      );
-    } catch (e) {
-      caught = e;
-    }
-    assert.ok(caught instanceof Error);
-    assert.ok(caught.message.includes("Network error"));
+    await assert.rejects(upload(), /Network error/);
   });
 
   test("mid-flight abort rejects with AbortError", async () => {
     FakeXhr.autoLoad = false;
     const controller = new AbortController();
-    const promise = client().upload(
-      "bucket",
-      "",
-      "a.png",
-      new Uint8Array([1]),
-      {},
-      noop,
-      controller.signal,
-    );
+    const promise = upload(noop, controller.signal);
     controller.abort();
-    let caught: unknown;
-    try {
-      await promise;
-    } catch (e) {
-      caught = e;
-    }
-    assert.strictEqual(isAbortError(caught), true);
+    await assert.rejects(promise, isAbortError);
   });
 
   test("non-2xx response rejects", async () => {
     FakeXhr.nextStatus = 500;
-    let caught: unknown;
-    try {
-      await client().upload(
-        "bucket",
-        "",
-        "a.png",
-        new Uint8Array([1]),
-        {},
-        noop,
-      );
-    } catch (e) {
-      caught = e;
-    }
-    assert.ok(caught instanceof Error);
+    await assert.rejects(upload());
   });
 });
 
 suite("CubeClient download", () => {
   const originalFetch = globalThis.fetch;
-  const client = () =>
-    new CubeClient(
-      () => "https://oss.example.com/",
-      async () => "key",
-    );
 
   teardown(() => {
     globalThis.fetch = originalFetch;
@@ -217,12 +159,35 @@ suite("CubeClient download", () => {
       controller.signal,
     );
     controller.abort();
-    let caught: unknown;
-    try {
-      await promise;
-    } catch (e) {
-      caught = e;
-    }
-    assert.strictEqual(isAbortError(caught), true);
+    await assert.rejects(promise, isAbortError);
+  });
+
+  test("limitBytes reads only limit+1 bytes and cancels the body", async () => {
+    let cancelled = false;
+    globalThis.fetch = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(new Uint8Array([1, 2]));
+            ctrl.enqueue(new Uint8Array([3, 4]));
+            ctrl.enqueue(new Uint8Array([5, 6]));
+            // Left open on purpose: cancel() on a closed body never reaches the source.
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+        { headers: { "content-length": "6" } },
+      );
+    const bytes = await client().download(
+      "bucket",
+      "a.bin",
+      undefined,
+      undefined,
+      0,
+      4,
+    );
+    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4, 5]);
+    assert.strictEqual(cancelled, true);
   });
 });

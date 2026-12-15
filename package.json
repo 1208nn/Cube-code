@@ -54,6 +54,16 @@
         "category": "Cube"
       },
       {
+        "command": "cube.addBackend",
+        "title": "%command.addBackend%",
+        "category": "Cube"
+      },
+      {
+        "command": "cube.removeBackend",
+        "title": "%command.removeBackend%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.clearApiKey",
         "title": "%command.clearApiKey%",
         "category": "Cube"
@@ -174,15 +184,48 @@
     "configuration": {
       "title": "%productName%",
       "properties": {
+        "cube-oss.backends": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "url"
+            ]
+          },
+          "default": [],
+          "markdownDescription": "%config.backends%"
+        },
         "cube-oss.bucket.default": {
-          "type": "string",
-          "default": "",
+          "type": "object",
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "bucket": {
+              "type": "string"
+            }
+          },
+          "default": {},
           "scope": "resource",
           "markdownDescription": "%config.bucket.default%"
         },
         "cube-oss.api.url": {
           "type": "string",
           "default": "",
+          "deprecationMessage": "%config.api.url.deprecated%",
           "markdownDescription": "%config.api.url%"
         },
         "cube-oss.download.directory": {
@@ -265,7 +308,16 @@
         "modelDescription": "List all buckets in Cube OSS.",
         "toolReferenceName": "cubeBuckets",
         "canBeReferencedInPrompt": true,
-        "icon": "$(cloud)"
+        "icon": "$(cloud)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "backend": {
+              "type": "string",
+              "description": "Optional backend id or display name; defaults to the first backend."
+            }
+          }
+        }
       },
       {
         "name": "cube_listFiles",
@@ -277,6 +329,10 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "backend": {
+              "type": "string",
+              "description": "Optional backend id or display name; defaults to the first backend."
+            },
             "bucket": {
               "type": "string",
               "description": "Bucket name."
@@ -301,6 +357,10 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "backend": {
+              "type": "string",
+              "description": "Optional backend id or display name; defaults to the first backend."
+            },
             "bucket": {
               "type": "string",
               "description": "Target bucket name."
@@ -319,7 +379,7 @@
             },
             "fileName": {
               "type": "string",
-              "description": "File name; required when uploading text, ignored when uploading fileUri."
+              "description": "File name; required when uploading text, optional override when uploading fileUri."
             }
           },
           "required": [
@@ -337,6 +397,10 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "backend": {
+              "type": "string",
+              "description": "Optional backend id or display name; defaults to the first backend."
+            },
             "bucket": {
               "type": "string",
               "description": "Bucket name."
@@ -362,6 +426,10 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "backend": {
+              "type": "string",
+              "description": "Optional backend id or display name; defaults to the first backend."
+            },
             "bucket": {
               "type": "string",
               "description": "Bucket name."
@@ -391,6 +459,10 @@
         "inputSchema": {
           "type": "object",
           "properties": {
+            "backend": {
+              "type": "string",
+              "description": "Optional backend id or display name; defaults to the first backend."
+            },
             "bucket": {
               "type": "string",
               "description": "Bucket name."
@@ -466,14 +538,19 @@
       ],
       "cube.settings": [
         {
+          "command": "cube.addBackend",
+          "when": "view == cubeExplorer",
+          "group": "1_api@0"
+        },
+        {
           "command": "cube.setApiKey",
           "when": "view == cubeExplorer",
-          "group": "1_api"
+          "group": "1_api@1"
         },
         {
           "command": "cube.setApiUrl",
           "when": "view == cubeExplorer",
-          "group": "1_api"
+          "group": "1_api@2"
         },
         {
           "command": "cube.clearDefaultBucket",
@@ -487,6 +564,11 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "cube.removeBackend",
+          "when": "view == cubeExplorer && viewItem == backend",
+          "group": "4_delete"
+        },
         {
           "command": "cube.uploadFile",
           "when": "view == cubeExplorer && viewItem =~ /^(bucket|folder)$/",
@@ -568,7 +650,7 @@
       {
         "view": "cubeExplorer",
         "contents": "%viewsWelcome%",
-        "when": "!cube-oss.hasApiKey"
+        "when": "!cube-oss.hasBackend"
       }
     ],
     "walkthroughs": [
@@ -586,7 +668,7 @@
               "altText": "%productName%"
             },
             "completionEvents": [
-              "onCommand:cube.setApiUrl"
+              "onCommand:cube.addBackend"
             ]
           },
           {

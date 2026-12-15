@@ -1,12 +1,9 @@
 import * as vscode from "vscode";
 import {
-  documentSelector,
+  invalidateStatCache,
   LanguageDeps,
   MAX_DOCUMENT_CHARS,
-  registerCompletionProvider,
-  registerDefinitionProvider,
-  registerDocumentLinkProvider,
-  registerHoverProvider,
+  registerProviders,
   validateDocument,
 } from "./providers";
 
@@ -18,15 +15,22 @@ export function registerLanguageFeatures(
   const collection = vscode.languages.createDiagnosticCollection(
     "cube-oss-references",
   );
-  const selector = documentSelector();
+  // Regex scanning is language-independent; "file" excludes virtual/untitled docs.
+  const selector: vscode.DocumentSelector = [{ scheme: "file" }];
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
 
   function validateNow(document: vscode.TextDocument): void {
-    if (
-      document.uri.scheme === "file" &&
-      document.getText().length <= MAX_DOCUMENT_CHARS
-    )
-      void validateDocument(collection, document);
+    if (document.uri.scheme !== "file") return;
+    if (document.getText().length > MAX_DOCUMENT_CHARS) {
+      collection.delete(document.uri);
+      return;
+    }
+    void validateDocument(deps, collection, document);
+  }
+
+  function revalidateAll(): void {
+    invalidateStatCache();
+    for (const doc of vscode.workspace.textDocuments) validateNow(doc);
   }
 
   function validateDebounced(document: vscode.TextDocument): void {
@@ -44,10 +48,7 @@ export function registerLanguageFeatures(
 
   return [
     collection,
-    registerCompletionProvider(deps, selector),
-    registerDefinitionProvider(selector),
-    registerDocumentLinkProvider(selector),
-    registerHoverProvider(deps, selector),
+    ...registerProviders(deps, selector),
     vscode.workspace.onDidOpenTextDocument(validateNow),
     vscode.workspace.onDidChangeTextDocument((e) =>
       validateDebounced(e.document),
@@ -63,14 +64,22 @@ export function registerLanguageFeatures(
       pending.delete(key);
       collection.delete(doc.uri);
     }),
+    // Debounced validations must not fire after deactivation.
+    new vscode.Disposable(() => {
+      for (const timer of pending.values()) clearTimeout(timer);
+      pending.clear();
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("cube-oss.references") ||
-        e.affectsConfiguration("cube-oss.api.url")
-      ) {
-        const editor = vscode.window.activeTextEditor;
-        if (editor) validateNow(editor.document);
-      }
+        e.affectsConfiguration("cube-oss.backends")
+      )
+        // Every open document, not just the focused one: its diagnostics are
+        // stale too and would only refresh on the next edit.
+        revalidateAll();
+    }),
+    deps.secrets.onDidChange((e) => {
+      if (e.key.startsWith("cube.apiKey")) revalidateAll();
     }),
   ];
 }

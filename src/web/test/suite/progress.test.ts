@@ -39,6 +39,8 @@ suite("formatBytes", () => {
     assert.strictEqual(formatBytes(2048), "2.0 KB");
     assert.strictEqual(formatBytes(5 * 1024 * 1024), "5.0 MB");
     assert.strictEqual(formatBytes(1024 ** 3), "1.0 GB");
+    // Rounds up into the next unit instead of showing "1024.0 KB".
+    assert.strictEqual(formatBytes(1024 * 1024 - 1), "1.0 MB");
   });
 });
 

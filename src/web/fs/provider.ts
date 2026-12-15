@@ -1,18 +1,19 @@
 import * as vscode from "vscode";
-import { ApiError, CubeClient, FileMeta } from "../api";
-import { parentLocation } from "../util";
+import { ApiError, FileMeta, StorageBackend } from "../api";
+import { BackendRegistry } from "../backends";
+import {
+  cachedListing,
+  dirCacheKey,
+  invalidateDirCache,
+  parentLocation,
+} from "../util";
 
 // #region Helpers
 interface ParsedUri {
+  backendId: string;
   bucket: string;
   key: string;
 }
-
-// Uri.authority/path are already decoded; decoding again breaks literal '%'.
-const parseUri = (uri: vscode.Uri): ParsedUri => ({
-  bucket: uri.authority,
-  key: uri.path.replace(/^\//, ""),
-});
 
 function baseName(key: string): string {
   const idx = key.lastIndexOf("/");
@@ -27,7 +28,7 @@ const DIR_STAT: vscode.FileStat = {
   size: 0,
 };
 
-// `cube://{bucket}/{key}`: reads use the public URL, saves re-upload.
+// `cube://{backendId}/{bucket}/{key}`: reads use the public URL, saves re-upload.
 // The backend has no folder create/rename/delete APIs.
 // #endregion
 
@@ -39,6 +40,13 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   private readonly dirCache = new Map<string, FileMeta[]>();
 
+  // In-flight listings, so concurrent stat/readDirectory share one API call.
+  private readonly inFlight = new Map<string, Promise<FileMeta[]>>();
+
+  // Bumped on every invalidation; in-flight listings fetched before the bump
+  // must not write their now-stale result back into dirCache.
+  private dirEpoch = 0;
+
   // writeFile returns immediately and uploads in the background; an overwrite
   // prompt, if needed, happens during that upload.
   private readonly pendingWrites = new Map<
@@ -48,27 +56,32 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   private readonly flushing = new Set<string>();
 
   constructor(
-    private readonly client: CubeClient,
-    private readonly onMutated: (bucket: string, location: string) => void,
+    private readonly registry: BackendRegistry,
+    private readonly onMutated: (
+      backendId: string,
+      bucket: string,
+      location: string,
+    ) => void,
   ) {}
 
   register(): vscode.Disposable {
     // Closing the editor discards an unconfirmed draft.
     return vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (doc.uri.scheme === "cube") this.cancelPending(doc.uri);
+      if (doc.uri.scheme === "cube")
+        this.pendingWrites.delete(doc.uri.toString());
     });
   }
 
-  cancelPending(uri: vscode.Uri): void {
-    this.pendingWrites.delete(uri.toString());
-  }
-
   invalidateAll(): void {
+    this.dirEpoch++;
     this.dirCache.clear();
+    this.inFlight.clear();
   }
 
-  invalidate(bucket: string, location: string): void {
-    this.dirCache.delete(`${bucket}::${location}`);
+  invalidate(backendId: string, bucket: string, location: string): void {
+    this.dirEpoch++;
+    invalidateDirCache(this.dirCache, backendId, bucket, location);
+    this.inFlight.clear();
   }
 
   watch(
@@ -78,46 +91,69 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     return new vscode.Disposable(() => {});
   }
 
-  private async listFilesCached(
+  // Uri.authority/path are already decoded; decoding again breaks literal '%'.
+  // Invariant: authority is always a backend id (only nodeUriString/cubeUri produce URIs).
+  private parse(uri: vscode.Uri): ParsedUri {
+    const [bucket = "", ...rest] = uri.path.replace(/^\//, "").split("/");
+    return { backendId: uri.authority, bucket, key: rest.join("/") };
+  }
+
+  private backend(uri: vscode.Uri): StorageBackend {
+    const backend = this.registry.get(uri.authority);
+    if (!backend) throw vscode.FileSystemError.FileNotFound(uri);
+    return backend;
+  }
+
+  private listFilesCached(
+    backendId: string,
     bucket: string,
     location: string,
   ): Promise<FileMeta[]> {
-    const cacheKey = `${bucket}::${location}`;
-    let metas = this.dirCache.get(cacheKey);
-    if (!metas) {
-      metas = await this.client.listFiles(bucket, location);
-      this.dirCache.set(cacheKey, metas);
-    }
-    return metas;
+    return cachedListing(
+      this.dirCache,
+      this.inFlight,
+      dirCacheKey(backendId, bucket, location),
+      () => this.dirEpoch,
+      async () => {
+        const backend = this.registry.get(backendId);
+        if (!backend) throw vscode.FileSystemError.FileNotFound();
+        return backend.listFiles(bucket, location);
+      },
+    );
   }
 
-  private touch(bucket: string, location: string): void {
-    this.dirCache.delete(`${bucket}::${location}`);
-    this.onMutated(bucket, location);
+  private touch(backendId: string, bucket: string, location: string): void {
+    // Drop ancestors too: listings cached before a new subfolder existed stay stale.
+    this.invalidate(backendId, bucket, location);
+    this.onMutated(backendId, bucket, location);
   }
 
   // #region Read
   async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
-    const { bucket, key } = parseUri(uri);
+    const { backendId, bucket, key } = this.parse(uri);
     if (!bucket) return DIR_STAT;
-    if (!key || key.endsWith("/")) {
-      if (!key) {
-        const buckets = await this.client.listBuckets();
-        if (!buckets.includes(bucket))
-          throw vscode.FileSystemError.FileNotFound(uri);
-        return DIR_STAT;
-      }
-      await this.listFilesCached(bucket, key.replace(/\/$/, ""));
+    if (!key) {
+      const buckets = await this.backend(uri).listBuckets();
+      if (!buckets.includes(bucket))
+        throw vscode.FileSystemError.FileNotFound(uri);
+      return DIR_STAT;
+    }
+    if (key.endsWith("/")) {
+      // Folder level: let the backend's listing decide whether it exists —
+      // a listing error surfaces as-is, never as FileNotFound.
+      await this.listFilesCached(backendId, bucket, key.replace(/\/$/, ""));
       return DIR_STAT;
     }
     const location = parentLocation(key);
     const findMeta = (ms: FileMeta[]) =>
       ms.find((m) => m.object_key === key || m.name === baseName(key));
-    let meta = findMeta(await this.listFilesCached(bucket, location));
+    let meta = findMeta(
+      await this.listFilesCached(backendId, bucket, location),
+    );
     if (!meta) {
-      // Other commands invalidate the tree cache, not ours — retry once.
-      this.dirCache.delete(`${bucket}::${location}`);
-      meta = findMeta(await this.listFilesCached(bucket, location));
+      // Stale fs cache: commands only invalidate the tree's.
+      this.dirCache.delete(dirCacheKey(backendId, bucket, location));
+      meta = findMeta(await this.listFilesCached(backendId, bucket, location));
     }
     if (!meta) throw vscode.FileSystemError.FileNotFound(uri);
     if (meta.type === "dir") return DIR_STAT;
@@ -130,8 +166,18 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   }
 
   async readDirectory(uri: vscode.Uri): Promise<[string, vscode.FileType][]> {
-    const { bucket, key } = parseUri(uri);
-    const metas = await this.listFilesCached(bucket, key.replace(/\/$/, ""));
+    const { backendId, bucket, key } = this.parse(uri);
+    if (!bucket) {
+      const buckets = await this.backend(uri).listBuckets();
+      return buckets.map(
+        (b) => [b, vscode.FileType.Directory] as [string, vscode.FileType],
+      );
+    }
+    const metas = await this.listFilesCached(
+      backendId,
+      bucket,
+      key.replace(/\/$/, ""),
+    );
     return metas.map((m) => [
       m.name,
       m.type === "dir" ? vscode.FileType.Directory : vscode.FileType.File,
@@ -139,10 +185,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   }
 
   async readFile(uri: vscode.Uri): Promise<Uint8Array> {
-    const { bucket, key } = parseUri(uri);
-    if (!key || key.endsWith("/"))
+    const { bucket, key } = this.parse(uri);
+    if (!bucket || !key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    return this.client.download(bucket, key);
+    return this.backend(uri).download(bucket, key);
   }
 
   // #endregion
@@ -153,7 +199,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     content: Uint8Array,
     _options: { create: boolean; overwrite: boolean },
   ): Promise<void> {
-    const { key } = parseUri(uri);
+    const { key } = this.parse(uri);
     if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
     const pendingKey = uri.toString();
@@ -175,7 +221,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   private async flushPending(pendingKey: string): Promise<void> {
     const entry = this.pendingWrites.get(pendingKey);
     if (!entry) return;
-    const { bucket, key: objKey } = parseUri(entry.uri);
+    const { backendId, bucket, key: objKey } = this.parse(entry.uri);
+    const backend = this.backend(entry.uri);
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
 
@@ -183,13 +230,21 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       const latest = this.pendingWrites.get(pendingKey);
       if (!latest) return;
       try {
-        await this.client.upload(bucket, location, fileName, latest.content, {
+        await backend.upload(bucket, location, fileName, latest.content, {
           convertWebp: false,
           useUuid: false,
         });
       } catch (e) {
-        if (!(e instanceof ApiError && /已存在|exists/i.test(e.message)))
-          throw e;
+        if (!(e instanceof ApiError)) throw e;
+        // Only offer the destructive delete when the file actually exists;
+        // any other server error (5xx, rate limit) is reported as-is.
+        const metas = await backend.listFiles(bucket, location).catch(() => []);
+        const exists = metas.some(
+          (m) =>
+            m.object_key === objKey ||
+            (m.type !== "dir" && m.name === fileName),
+        );
+        if (!exists) throw e;
         const overwriteLabel = vscode.l10n.t("Force Overwrite");
         const choice = await vscode.window.showInformationMessage(
           vscode.l10n.t(
@@ -209,18 +264,21 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           );
           return;
         }
-        await this.client.delete(bucket, objKey);
+        await backend.delete(bucket, objKey);
         continue;
       }
       // A save during the upload replaced the draft; re-upload the latest.
-      if (this.pendingWrites.get(pendingKey) !== latest) continue;
+      // If the draft was dropped (editor closed), the upload still completed
+      // and we fall through to refresh the views below.
+      const cur = this.pendingWrites.get(pendingKey);
+      if (cur !== latest && cur) continue;
       break;
     }
 
     // An in-progress upload completes even if the editor closes; closing only
     // cancels an unconfirmed overwrite prompt (handled above).
     this.pendingWrites.delete(pendingKey);
-    this.touch(bucket, location);
+    this.touch(backendId, bucket, location);
     this._onDidChangeFile.fire([
       { type: vscode.FileChangeType.Changed, uri: entry.uri },
     ]);
@@ -236,14 +294,14 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     uri: vscode.Uri,
     _options: { recursive: boolean },
   ): Promise<void> {
-    const { bucket, key } = parseUri(uri);
-    if (!key || key.endsWith("/"))
+    const { backendId, bucket, key } = this.parse(uri);
+    if (!bucket || !key || key.endsWith("/"))
       throw vscode.FileSystemError.NoPermissions(
         vscode.l10n.t("Deleting folders is not supported by Cube OSS"),
       );
 
-    await this.client.delete(bucket, key);
-    this.touch(bucket, parentLocation(key));
+    await this.backend(uri).delete(bucket, key);
+    this.touch(backendId, bucket, parentLocation(key));
     this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Deleted, uri }]);
   }
 

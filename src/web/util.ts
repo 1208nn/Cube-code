@@ -11,15 +11,79 @@ export const parentLocation = (key: string): string => {
   return idx === -1 ? "" : key.slice(0, idx);
 };
 
+/** Dir list cache key (tree + fs); backend id keeps same-named buckets apart. */
+export const dirCacheKey = (
+  backendId: string,
+  bucket: string,
+  location: string,
+): string => `${backendId}::${bucket}::${location}`;
+
+/** Drop a dir listing plus its ancestors and the bucket root from a cache. */
+export function invalidateDirCache<T>(
+  cache: Map<string, T>,
+  backendId: string,
+  bucket: string,
+  location: string,
+): void {
+  const key = (loc: string) => dirCacheKey(backendId, bucket, loc);
+  cache.delete(key(location));
+  let ancestor = location;
+  while (ancestor.includes("/")) {
+    ancestor = ancestor.slice(0, ancestor.lastIndexOf("/"));
+    cache.delete(key(ancestor));
+  }
+  cache.delete(key(""));
+}
+
+// Shared dir-listing dedupe (tree + fs): cache hit wins, concurrent loads share
+// one promise, and a pre-bump listing is returned but kept out of the cache.
+export function cachedListing<T>(
+  cache: Map<string, T>,
+  inFlight: Map<string, Promise<T>>,
+  key: string,
+  epoch: () => number,
+  load: () => Promise<T>,
+): Promise<T> {
+  const cached = cache.get(key);
+  if (cached) return Promise.resolve(cached);
+  let pending = inFlight.get(key);
+  if (!pending) {
+    const at = epoch();
+    inFlight.set(
+      key,
+      (pending = load().then((v) => {
+        if (at === epoch()) cache.set(key, v);
+        return v;
+      })),
+    );
+    const settle = () => {
+      if (inFlight.get(key) === pending) inFlight.delete(key);
+    };
+    pending.then(settle, settle);
+  }
+  return pending;
+}
+
 export const isAbortError = (e: unknown): boolean =>
   e instanceof Error && e.name === "AbortError";
 
-export function abortSignal(token: vscode.CancellationToken): AbortSignal {
+export function abortSignal(
+  ...tokens: (vscode.CancellationToken | undefined)[]
+): AbortSignal {
   const controller = new AbortController();
-  const sub = token.onCancellationRequested(() => controller.abort());
-  controller.signal.addEventListener("abort", () => sub.dispose(), {
-    once: true,
-  });
+  const subs: vscode.Disposable[] = [];
+  const abort = () => {
+    controller.abort();
+    subs.forEach((s) => s.dispose());
+  };
+  for (const token of tokens) {
+    if (!token) continue;
+    if (token.isCancellationRequested) {
+      abort();
+      break;
+    }
+    subs.push(token.onCancellationRequested(abort));
+  }
   return controller.signal;
 }
 
@@ -70,6 +134,11 @@ export function formatBytes(bytes: number): string {
   let value = bytes / 1024;
   let i = 0;
   while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  // Rounding can reach 1024.0; bump the unit so 1048575 B reads 1.0 MB.
+  if (Number(value.toFixed(1)) >= 1024 && i < units.length - 1) {
     value /= 1024;
     i++;
   }
