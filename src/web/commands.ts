@@ -279,16 +279,14 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       await vscode.workspace.fs.createDirectory(
         target.with({ path: target.path.slice(0, idx) }),
       );
-    await vscode.workspace.fs.writeFile(
-      target,
-      await backendFor(t.backendId).download(
-        t.bucket,
-        nodeKey(t),
-        onProgress,
-        signal,
-        t.meta.size ?? 0,
-      ),
+    const { bytes } = await backendFor(t.backendId).download(
+      t.bucket,
+      nodeKey(t),
+      onProgress,
+      signal,
+      t.meta.size ?? 0,
     );
+    await vscode.workspace.fs.writeFile(target, bytes);
     return true;
   };
 
@@ -576,6 +574,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         const scopes = new Set(
           targets.map((t) => `${t.backendId}::${t.bucket}`),
         );
+        const crossBackend = new Set(targets.map((t) => t.backendId)).size > 1;
         const backendLabel = (id: string) =>
           registry.list().find((b) => b.id === id)?.name ?? id;
         const prefix = commonDir(targets.map((t) => t.path));
@@ -584,13 +583,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             ? t.path.slice(prefix.length)
             : t.path;
           if (scopes.size === 1) return base;
-          // Duplicate bucket names across backends need the backend in the
-          // path too, or files from different backends overwrite each other.
-          const scope =
-            new Set(targets.map((t) => t.bucket)).size === scopes.size
-              ? t.bucket
-              : `${backendLabel(t.backendId)}/${t.bucket}`;
-          return `${scope}/${base}`;
+          // Cross-bucket downloads nest under the bucket; crossing backends
+          // nests under the backend name too, so same-named buckets can't
+          // overwrite each other.
+          return `${crossBackend ? `${backendLabel(t.backendId)}/` : ""}${t.bucket}/${base}`;
         };
 
         const done = await withTransfer(
@@ -688,7 +684,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
               cancellable: false,
             },
             async () => {
-              const data = await backend.download(t.bucket, oldKey);
+              const { bytes: data } = await backend.download(t.bucket, oldKey);
               if (conflict)
                 await backend.delete(
                   t.bucket,

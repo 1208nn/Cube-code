@@ -60,27 +60,21 @@ export const getDefaultBucketRef = (): BucketRef | undefined => {
   return undefined;
 };
 
-/** Update a setting in the narrowest scope that currently defines it, or defaultTarget. */
+/** Update a setting at workspace scope when it is defined there, else defaultTarget. */
 export async function updateSetting<T>(
   key: string,
   value: T,
   defaultTarget = vscode.ConfigurationTarget.Global,
 ): Promise<void> {
-  const folder = vscode.workspace.workspaceFolders?.find(
-    (f) =>
-      vscode.workspace.getConfiguration("cube-oss", f.uri).inspect<unknown>(key)
-        ?.workspaceFolderValue !== undefined,
-  );
-  const cfg = vscode.workspace.getConfiguration("cube-oss", folder?.uri);
-  const target = folder
-    ? vscode.ConfigurationTarget.WorkspaceFolder
-    : cfg.inspect<unknown>(key)?.workspaceValue !== undefined
+  const cfg = vscode.workspace.getConfiguration("cube-oss");
+  const target =
+    cfg.inspect<unknown>(key)?.workspaceValue !== undefined
       ? vscode.ConfigurationTarget.Workspace
       : defaultTarget;
   await cfg.update(key, value, target);
 }
 
-/** Folder → workspace → global walk over one setting's scopes. */
+/** Workspace → global walk over one setting's scopes. */
 async function updateSettingScopes(
   key: string,
   inspectFrom: vscode.WorkspaceConfiguration,
@@ -91,14 +85,6 @@ async function updateSettingScopes(
   ) => Thenable<void>,
 ): Promise<void> {
   const root = vscode.workspace.getConfiguration("cube-oss");
-  for (const f of vscode.workspace.workspaceFolders ?? []) {
-    const cfg = vscode.workspace.getConfiguration("cube-oss", f.uri);
-    await visit(
-      cfg.inspect<unknown>(key)?.workspaceFolderValue,
-      cfg,
-      vscode.ConfigurationTarget.WorkspaceFolder,
-    );
-  }
   await visit(
     inspectFrom.inspect<unknown>(key)?.workspaceValue,
     root,

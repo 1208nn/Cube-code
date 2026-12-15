@@ -53,25 +53,6 @@ export async function uploadFiles(
   token?: vscode.CancellationToken,
 ): Promise<void> {
   const prefs = getPrefs();
-  // The server rejects an upload whose key already exists (overwrite needs a
-  // delete first), so in a same-named batch all but the first will fail.
-  // UUID naming renames every file, so no conflict.
-  const names = items.map((i) => i.name);
-  const dupes = [...new Set(names)].filter(
-    (n) => names.indexOf(n) !== names.lastIndexOf(n),
-  );
-  if (dupes.length && !prefs.useUuid) {
-    const uploadAnyway = vscode.l10n.t("Upload Anyway");
-    const choice = await vscode.window.showWarningMessage(
-      vscode.l10n.t(
-        "Files with the same name: {0}. Only the first can be uploaded; later ones will fail.",
-        dupes.join(", "),
-      ),
-      { modal: true },
-      uploadAnyway,
-    );
-    if (choice !== uploadAnyway) return;
-  }
   const dest = `${bucket}${location ? `/${location}` : ""}`;
   let done: boolean;
   try {

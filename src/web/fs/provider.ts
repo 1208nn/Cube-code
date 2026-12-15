@@ -189,7 +189,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { bucket, key } = this.parse(uri);
     if (!bucket || !key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    return this.backend(uri).download(bucket, key);
+    return (await this.backend(uri).download(bucket, key)).bytes;
   }
 
   // #endregion
@@ -208,7 +208,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this.pendingWrites.set(pendingKey, { uri, content });
     if (this.flushing.has(pendingKey)) return;
     this.flushing.add(pendingKey);
-    void this.flushPending(pendingKey)
+    void this.flushPending(pendingKey, uri)
       .catch((e: unknown) => {
         void vscode.window.showErrorMessage(
           vscode.l10n.t(
@@ -220,22 +220,27 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       .finally(() => this.flushing.delete(pendingKey));
   }
 
-  private async flushPending(pendingKey: string): Promise<void> {
-    const entry = this.pendingWrites.get(pendingKey);
-    if (!entry) return;
-    const { backendId, bucket, key: objKey } = this.parse(entry.uri);
-    const backend = this.backend(entry.uri);
+  private async flushPending(
+    pendingKey: string,
+    uri: vscode.Uri,
+  ): Promise<void> {
+    const { backendId, bucket, key: objKey } = this.parse(uri);
+    const backend = this.backend(uri);
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
+    const upload = (data: Uint8Array) =>
+      backend.upload(bucket, location, fileName, data, {
+        convertWebp: false,
+        useUuid: false,
+      });
 
     for (;;) {
-      const latest = this.pendingWrites.get(pendingKey);
-      if (!latest) return;
+      // Newest draft wins: a save during the upload replaces the content and
+      // is uploaded by the next pass, so no edit is ever lost.
+      const draft = this.pendingWrites.get(pendingKey);
+      if (!draft) return;
       try {
-        await backend.upload(bucket, location, fileName, latest.content, {
-          convertWebp: false,
-          useUuid: false,
-        });
+        await upload(draft.content);
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
         // Only offer the destructive delete when the file actually exists;
@@ -269,21 +274,17 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
         await backend.delete(bucket, objKey);
         continue;
       }
-      // A save during the upload replaced the draft; re-upload the latest.
-      // If the draft was dropped (editor closed), the upload still completed
-      // and we fall through to refresh the views below.
+      // Break when the uploaded draft is still the newest one, or when the
+      // draft was dropped (editor closed) — the upload completed either way.
       const cur = this.pendingWrites.get(pendingKey);
-      if (cur !== latest && cur) continue;
-      break;
+      if (!cur || cur === draft) break;
     }
 
     // An in-progress upload completes even if the editor closes; closing only
     // cancels an unconfirmed overwrite prompt (handled above).
     this.pendingWrites.delete(pendingKey);
     this.touch(backendId, bucket, location);
-    this._onDidChangeFile.fire([
-      { type: vscode.FileChangeType.Changed, uri: entry.uri },
-    ]);
+    this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
     void vscode.window.showInformationMessage(
       vscode.l10n.t("Cube: Saved to OSS."),
     );

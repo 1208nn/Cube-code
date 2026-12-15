@@ -18,7 +18,7 @@ suite("CubeTreeProvider invalidation", () => {
     delete: async () => {},
     fileUrl: () => "",
     thumbnailUrl: () => "",
-    download: async () => new Uint8Array(),
+    download: async () => ({ bytes: new Uint8Array(), truncated: false }),
   };
   const registry = { get: () => backend } as unknown as BackendRegistry;
   const provider = new CubeTreeProvider(registry, () => true);

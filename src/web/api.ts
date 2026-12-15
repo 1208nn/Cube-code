@@ -68,9 +68,9 @@ export interface StorageBackend {
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
     fallbackTotal?: number,
-    /** Stop reading past this many bytes; callers detect truncation by length. */
+    /** Stop at this many bytes; `truncated` reports whether the body had more. */
     limitBytes?: number,
-  ): Promise<Uint8Array>;
+  ): Promise<{ bytes: Uint8Array; truncated: boolean }>;
 }
 
 export class CubeClient implements StorageBackend {
@@ -99,25 +99,24 @@ export class CubeClient implements StorageBackend {
       // Stall watchdog instead of a hard total timeout: slow-but-flowing
       // uploads survive, a connection that stops sending bytes doesn't.
       const STALL_MS = 60_000;
-      const RESPONSE_MS = 300_000;
       let watchdog: ReturnType<typeof setTimeout> | undefined;
       let stalled = false;
-      const arm = (ms: number) => {
+      const arm = () => {
         clearTimeout(watchdog);
         watchdog = setTimeout(() => {
           stalled = true;
           xhr.abort();
-        }, ms);
+        }, STALL_MS);
       };
       xhr.open(init?.method ?? "POST", url.toString());
       headers.forEach((value, name) => xhr.setRequestHeader(name, value));
       if (signal?.aborted) return reject(abortError());
-      arm(STALL_MS);
+      arm();
       xhr.upload.onprogress = (e) => {
-        arm(STALL_MS);
+        arm();
         if (e.lengthComputable) onProgress(e.loaded, e.total);
       };
-      xhr.upload.onloadend = () => arm(RESPONSE_MS);
+      xhr.upload.onloadend = () => arm();
       const onAbort = () => xhr.abort();
       xhr.onloadend = () => {
         signal?.removeEventListener("abort", onAbort);
@@ -257,7 +256,7 @@ export class CubeClient implements StorageBackend {
     signal?: AbortSignal,
     fallbackTotal = 0,
     limitBytes?: number,
-  ): Promise<Uint8Array> {
+  ): Promise<{ bytes: Uint8Array; truncated: boolean }> {
     const url = this.fileUrl(bucket, objectKey);
     let resp: Response;
     try {
@@ -280,11 +279,9 @@ export class CubeClient implements StorageBackend {
     // Stream when progress is wanted or the read is capped; arrayBuffer would
     // load the whole file into memory before the limit is applied.
     if (!resp.body || (!onProgress && limitBytes === undefined)) {
-      const buf = await resp.arrayBuffer();
-      // +1 lets callers detect truncation via length.
-      return new Uint8Array(
-        limitBytes === undefined ? buf : buf.slice(0, limitBytes + 1),
-      );
+      const buf = new Uint8Array(await resp.arrayBuffer());
+      const truncated = limitBytes !== undefined && buf.length > limitBytes;
+      return { bytes: truncated ? buf.slice(0, limitBytes) : buf, truncated };
     }
 
     // total 0 = unknown size; onProgress still reports received bytes.
@@ -299,25 +296,22 @@ export class CubeClient implements StorageBackend {
       chunks.push(value);
       loaded += value.byteLength;
       onProgress?.(loaded, total);
-      // Bound memory for read-only consumers; no progress past the limit.
-      // `>` (not `>=`) keeps the limit+1 truncation-marker contract of the
-      // non-streaming path even when a chunk lands exactly on the limit.
+      // A chunk that crosses the cap proves the body has more; a chunk that
+      // ends exactly on it must not — keep reading for the done verdict.
       if (limitBytes !== undefined && loaded > limitBytes) {
         truncated = true;
         break;
       }
     }
     if (truncated) await reader.cancel().catch(() => {});
-    const capped =
-      limitBytes === undefined ? loaded : Math.min(loaded, limitBytes + 1);
-    const bytes = new Uint8Array(capped);
+    const bytes = new Uint8Array(truncated ? limitBytes! : loaded);
     let offset = 0;
     for (const chunk of chunks) {
-      if (offset >= capped) break;
-      const part = chunk.subarray(0, capped - offset);
+      if (offset >= bytes.length) break;
+      const part = chunk.subarray(0, bytes.length - offset);
       bytes.set(part, offset);
       offset += part.byteLength;
     }
-    return bytes;
+    return { bytes, truncated };
   }
 }

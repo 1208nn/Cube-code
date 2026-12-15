@@ -242,9 +242,8 @@ export function registerAiTools(deps: {
             typeof maxBytes === "number" && Number.isFinite(maxBytes)
               ? Math.max(0, Math.min(maxBytes, READ_LIMIT_MAX))
               : READ_LIMIT_DEFAULT;
-          // download returns up to limit+1 bytes, so the length check below
-          // detects truncation.
-          const bytes = await backend.download(
+          // Stops past the limit; `truncated` says whether the body had more.
+          const { bytes, truncated } = await backend.download(
             bucket,
             objectKey,
             undefined,
@@ -259,10 +258,7 @@ export function registerAiTools(deps: {
               objectKey,
               backend.fileUrl(bucket, objectKey),
             );
-          const truncated = bytes.length > limit;
-          const text = new TextDecoder().decode(
-            truncated ? bytes.slice(0, limit) : bytes,
-          );
+          const text = new TextDecoder().decode(bytes);
           return truncated
             ? vscode.l10n.t(
                 "File {0} (truncated to {1}):\n\n{2}",

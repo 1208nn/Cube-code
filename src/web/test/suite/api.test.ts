@@ -128,8 +128,10 @@ suite("CubeClient download", () => {
         { headers: { "content-length": "7" } },
       );
     const seen: [number, number][] = [];
-    const bytes = await client().download("bucket", "a.bin", (loaded, total) =>
-      seen.push([loaded, total]),
+    const { bytes } = await client().download(
+      "bucket",
+      "a.bin",
+      (loaded, total) => seen.push([loaded, total]),
     );
     assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4, 5, 6, 7]);
     assert.deepStrictEqual(seen, [
@@ -162,7 +164,7 @@ suite("CubeClient download", () => {
     await assert.rejects(promise, isAbortError);
   });
 
-  test("limitBytes reads only limit+1 bytes and cancels the body", async () => {
+  test("limitBytes stops past the cap and cancels the body", async () => {
     let cancelled = false;
     globalThis.fetch = async () =>
       new Response(
@@ -179,7 +181,7 @@ suite("CubeClient download", () => {
         }),
         { headers: { "content-length": "6" } },
       );
-    const bytes = await client().download(
+    const { bytes, truncated } = await client().download(
       "bucket",
       "a.bin",
       undefined,
@@ -187,7 +189,31 @@ suite("CubeClient download", () => {
       0,
       4,
     );
-    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4, 5]);
+    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4]);
+    assert.strictEqual(truncated, true);
     assert.strictEqual(cancelled, true);
+  });
+
+  test("a body that ends exactly on the limit is not truncated", async () => {
+    globalThis.fetch = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(new Uint8Array([1, 2, 3, 4]));
+            ctrl.close();
+          },
+        }),
+        { headers: { "content-length": "4" } },
+      );
+    const { bytes, truncated } = await client().download(
+      "bucket",
+      "a.bin",
+      undefined,
+      undefined,
+      0,
+      4,
+    );
+    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4]);
+    assert.strictEqual(truncated, false);
   });
 });

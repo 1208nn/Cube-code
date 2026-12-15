@@ -105,13 +105,10 @@ async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
 
 // #endregion
 // Short-lived stat memo: hover/links/definition/validation would otherwise
-// re-stat the same reference many times per minute.
+// re-stat the same reference many times per minute. invalidateStatCache
+// clears it wholesale, so individual entries only need the TTL expiry.
 const STAT_TTL = 30_000;
-interface StatCacheEntry {
-  at: number;
-  value: Promise<StatResult>;
-}
-const statCache = new Map<string, StatCacheEntry>();
+const statCache = new Map<string, { at: number; value: Promise<StatResult> }>();
 
 export function invalidateStatCache(): void {
   statCache.clear();
@@ -122,9 +119,6 @@ function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   const now = Date.now();
   const hit = statCache.get(cacheKey);
   if (hit && now - hit.at < STAT_TTL) return hit.value;
-  // Sweep expired entries too; nothing else evicts them between reads.
-  for (const [key, entry] of statCache)
-    if (now - entry.at >= STAT_TTL) statCache.delete(key);
   // Only cache successes; a cached rejection would poison hover/diagnostics
   // for the whole TTL.
   const value = statRef(deps, ref).catch((e) => {
@@ -319,47 +313,37 @@ export function registerProviders(
 export const isMissingFile = (e: unknown): boolean =>
   e instanceof vscode.FileSystemError && e.code === "FileNotFound";
 
-const VALIDATE_BATCH = 4;
-
 export async function validateDocument(
   deps: LanguageDeps,
   collection: vscode.DiagnosticCollection,
   document: vscode.TextDocument,
 ): Promise<void> {
   const { version } = document;
-  const refs = extractRefs(document.getText(), getMatchers(deps));
-  const tasks = refs.map((ref) => async () => {
-    try {
-      await statRefCached(deps, ref);
-      return undefined;
-    } catch (e) {
-      // Offline, 5xx or unconfigured must not nag on every file: stay silent.
-      if (!isMissingFile(e)) return "silent" as const;
-      const diag = new vscode.Diagnostic(
-        new vscode.Range(
-          document.positionAt(ref.index),
-          document.positionAt(ref.index + ref.length),
-        ),
-        vscode.l10n.t(
-          "Cube reference points to a missing file: {0}/{1}",
-          ref.bucket,
-          ref.key,
-        ),
-        vscode.DiagnosticSeverity.Warning,
-      );
-      diag.source = "cube-oss";
-      return diag;
-    }
-  });
-  const results: (vscode.Diagnostic | "silent" | undefined)[] = [];
-  for (let i = 0; i < tasks.length; i += VALIDATE_BATCH) {
-    if (document.isClosed || document.version !== version) return;
-    results.push(
-      ...(await Promise.all(
-        tasks.slice(i, i + VALIDATE_BATCH).map((task) => task()),
-      )),
-    );
-  }
+  const results = await Promise.all(
+    extractRefs(document.getText(), getMatchers(deps)).map(async (ref) => {
+      try {
+        await statRefCached(deps, ref);
+        return undefined;
+      } catch (e) {
+        // Offline, 5xx or unconfigured must not nag on every file: stay silent.
+        if (!isMissingFile(e)) return "silent" as const;
+        const diag = new vscode.Diagnostic(
+          new vscode.Range(
+            document.positionAt(ref.index),
+            document.positionAt(ref.index + ref.length),
+          ),
+          vscode.l10n.t(
+            "Cube reference points to a missing file: {0}/{1}",
+            ref.bucket,
+            ref.key,
+          ),
+          vscode.DiagnosticSeverity.Warning,
+        );
+        diag.source = "cube-oss";
+        return diag;
+      }
+    }),
+  );
   if (document.isClosed || document.version !== version) return;
   // Clear only when every ref is on an unconfigured/unreachable backend;
   // otherwise one silent backend would hide real warnings on the others.
