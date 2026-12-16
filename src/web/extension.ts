@@ -81,6 +81,5 @@ export async function activate(
     }),
   );
 
-  // Set toggle context keys so title-bar menus reflect saved settings.
   syncToggleContextKeys();
 }

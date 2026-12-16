@@ -192,9 +192,7 @@ export function registerProviders(
                 try {
                   for (const bucket of await backend.listBuckets())
                     buckets.add(bucket);
-                } catch {
-                  // Skip unreachable backends.
-                }
+                } catch {}
               }
               results = [...buckets].map((name) => ({ name, isDir: true }));
             }

@@ -55,9 +55,7 @@ export function buildMatchers(
   for (const pattern of patterns)
     try {
       matchers.push({ regex: new RegExp(pattern, "g") });
-    } catch {
-      // Invalid user pattern: skip.
-    }
+    } catch {}
 
   return matchers;
 }
