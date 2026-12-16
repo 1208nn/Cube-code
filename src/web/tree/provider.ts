@@ -62,15 +62,13 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     if (!node) {
       // A default bucket takes over the root; other buckets are hidden unless
       // the session-only "show all buckets" toggle is on.
-      const def = getDefaultBucketRef();
+      const showAll = shouldShowAllBuckets();
+      const def = showAll ? undefined : getDefaultBucketRef();
       const resolved = def && this.registry.resolveBucketRef(def);
-      if (resolved && !shouldShowAllBuckets())
-        node = { kind: "bucket", ...resolved };
+      if (resolved) node = { kind: "bucket", ...resolved };
       else {
-        if (!shouldShowAllBuckets()) {
-          const backend = getDefaultBackend();
-          if (backend) return this.listBuckets(backend.id);
-        }
+        const backend = showAll ? undefined : getDefaultBackend();
+        if (backend) return this.listBuckets(backend.id);
         const backends = this.registry.list();
         if (backends.length > 1)
           return backends.map((b) => ({

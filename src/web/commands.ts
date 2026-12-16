@@ -110,11 +110,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   // Context menus pass (clickedItem, allSelected); fall back to the tracked
   // selection for keybindings/palette, which pass no args.
   const selectedFileNodes = (node?: CubeNode, nodes?: readonly CubeNode[]) => {
-    const picked =
-      nodes?.length || node
-        ? nodes?.length
-          ? nodes
-          : [node!]
+    const picked = nodes?.length
+      ? nodes
+      : node
+        ? [node]
         : currentSelection.length
           ? currentSelection
           : treeView.selection;

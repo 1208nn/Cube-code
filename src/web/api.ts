@@ -163,31 +163,23 @@ export class CubeClient implements StorageBackend {
       );
     }
     if (resp.status === 401 || resp.status === 403) throw new AuthError();
+    const fail = (code: number) =>
+      new ApiError(vscode.l10n.t("Request failed (code {0})", code), code);
     const text = await resp.text();
     let wrap: CommonRespWrap<T> | undefined;
     if (text)
       try {
         wrap = JSON.parse(text) as CommonRespWrap<T>;
       } catch {
-        throw new ApiError(
-          vscode.l10n.t("Request failed (code {0})", resp.status),
-          resp.status,
-        );
+        throw fail(resp.status);
       }
 
     // Any JSON that isn't the server's wrap is not success — HTTP 200 from a
     // proxy/gateway error page would otherwise read as a fake upload.
     if (wrap && wrap.code !== 200)
-      throw new ApiError(
-        wrap.msg || vscode.l10n.t("Request failed (code {0})", wrap.code),
-        wrap.code,
-      );
+      throw wrap.msg ? new ApiError(wrap.msg, wrap.code) : fail(wrap.code);
 
-    if (!resp.ok)
-      throw new ApiError(
-        vscode.l10n.t("Request failed (code {0})", resp.status),
-        resp.status,
-      );
+    if (!resp.ok) throw fail(resp.status);
 
     return wrap?.data;
   }
