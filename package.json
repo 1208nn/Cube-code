@@ -69,6 +69,16 @@
         "category": "Cube"
       },
       {
+        "command": "cube.renameBackend",
+        "title": "%command.renameBackend%",
+        "category": "Cube"
+      },
+      {
+        "command": "cube.setDefaultBackend",
+        "title": "%command.setDefaultBackend%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.refresh",
         "title": "%command.refresh%",
         "category": "Cube",
@@ -184,43 +194,25 @@
     "configuration": {
       "title": "%productName%",
       "properties": {
-        "cube-oss.backends": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "url": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "url"
-            ]
-          },
-          "default": [],
-          "markdownDescription": "%config.backends%"
-        },
-        "cube-oss.bucket.default": {
+        "cube-oss.backend.entries": {
           "type": "object",
-          "properties": {
-            "backend": {
-              "type": "string"
-            },
-            "bucket": {
-              "type": "string"
-            }
+          "additionalProperties": {
+            "type": "string"
           },
           "default": {},
+          "markdownDescription": "%config.backend.entries%"
+        },
+        "cube-oss.default.backend": {
+          "type": "string",
+          "default": "",
           "scope": "resource",
-          "markdownDescription": "%config.bucket.default%"
+          "markdownDescription": "%config.default.backend%"
+        },
+        "cube-oss.default.bucket": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "%config.default.bucket%"
         },
         "cube-oss.api.url": {
           "type": "string",
@@ -553,6 +545,11 @@
           "group": "1_api@2"
         },
         {
+          "command": "cube.clearApiKey",
+          "when": "view == cubeExplorer",
+          "group": "1_api@3"
+        },
+        {
           "command": "cube.clearDefaultBucket",
           "when": "view == cubeExplorer && cube-oss.hasDefaultBucket",
           "group": "2_bucket"
@@ -564,6 +561,16 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "cube.renameBackend",
+          "when": "view == cubeExplorer && viewItem == backend",
+          "group": "2_action@0"
+        },
+        {
+          "command": "cube.setDefaultBackend",
+          "when": "view == cubeExplorer && viewItem == backend",
+          "group": "2_action@1"
+        },
         {
           "command": "cube.removeBackend",
           "when": "view == cubeExplorer && viewItem == backend",
@@ -651,6 +658,11 @@
         "view": "cubeExplorer",
         "contents": "%viewsWelcome%",
         "when": "!cube-oss.hasBackend"
+      },
+      {
+        "view": "cubeExplorer",
+        "contents": "%viewsWelcome.key%",
+        "when": "cube-oss.hasBackend && !cube-oss.hasApiKey"
       }
     ],
     "walkthroughs": [

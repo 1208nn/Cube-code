@@ -26,8 +26,15 @@ export async function activate(
   }
 
   const registry = new BackendRegistry(context.secrets);
-  const syncContext = () => syncBackendContext(registry.list().length > 0);
-  syncContext();
+  const syncContext = async () => {
+    syncBackendContext(registry.list().length > 0);
+    await vscode.commands.executeCommand(
+      "setContext",
+      "cube-oss.hasApiKey",
+      await registry.hasApiKey(),
+    );
+  };
+  await syncContext();
 
   const tree = new CubeTreeProvider(registry, () => registry.list().length > 0);
   const fsProvider = new CubeFileSystemProvider(
@@ -62,13 +69,13 @@ export async function activate(
       // Only our own keys ("cube.apiKey" legacy and "cube.apiKey.<id>");
       // other extensions' secrets must not refresh the tree.
       if (!e.key.startsWith("cube.apiKey")) return;
-      syncContext();
+      void syncContext();
       tree.refresh();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("cube-oss.backends")) {
+      if (e.affectsConfiguration("cube-oss.backend.entries")) {
         fsProvider.invalidateAll();
-        syncContext();
+        void syncContext();
         tree.refresh();
       }
     }),

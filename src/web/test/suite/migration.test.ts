@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
 import {
+  backendIdFromUrl,
   migrateLegacyBackend,
   migrateRenamedSettings,
   migrateSettingScope,
@@ -93,9 +94,25 @@ suite("migrateRenamedSettings", () => {
   });
 });
 
+suite("backendIdFromUrl", () => {
+  test("is stable across trailing slashes and whitespace", () => {
+    assert.strictEqual(
+      backendIdFromUrl("https://oss.example.com/"),
+      backendIdFromUrl("  https://oss.example.com  "),
+    );
+  });
+
+  test("differs for different URLs and is 8 hex chars", () => {
+    const a = backendIdFromUrl("https://a.example.com");
+    const b = backendIdFromUrl("https://b.example.com");
+    assert.notStrictEqual(a, b);
+    assert.match(a, /^[0-9a-f]{8}$/);
+  });
+});
+
 suite("migrateLegacyBackend", () => {
   teardown(async () => {
-    for (const key of ["backends", "api.url", "bucket.default"])
+    for (const key of ["backend.entries", "api.url"])
       await cfg.update(key, undefined, vscode.ConfigurationTarget.Global);
   });
 
@@ -115,41 +132,34 @@ suite("migrateLegacyBackend", () => {
     };
   };
 
-  test("creates the first backend from legacy api.url and moves the key", async () => {
+  test("creates the first backend from api.url and moves the key", async () => {
     const secrets = fakeSecrets({ "cube.apiKey": "k1" });
-    const values: Record<string, unknown> = {
+    const { cfg, updates } = fakeConfig({
       "api.url": "https://oss.example.com",
-    };
-    await migrateLegacyBackend(fakeConfig(values).cfg, secrets);
-    const backends = values["backends"] as {
-      id: string;
-      name: string;
-      url: string;
-    }[];
-    assert.strictEqual(backends.length, 1);
-    assert.strictEqual(backends[0].name, "oss.example.com");
-    assert.strictEqual(backends[0].url, "https://oss.example.com");
-    assert.ok(backends[0].id);
+    });
+    await migrateLegacyBackend(cfg, secrets);
+    assert.deepStrictEqual(updates, [
+      ["backend.entries", { "oss.example.com": "https://oss.example.com" }],
+      ["api.url", undefined],
+    ]);
     assert.deepStrictEqual(secrets.calls, [
-      `store:cube.apiKey.${backends[0].id}`,
+      `store:cube.apiKey.${backendIdFromUrl("https://oss.example.com")}`,
       "delete:cube.apiKey",
     ]);
-    assert.strictEqual(values["api.url"], undefined);
   });
 
   test("does nothing without legacy values", async () => {
     const secrets = fakeSecrets({});
-    const values: Record<string, unknown> = {};
-    await migrateLegacyBackend(fakeConfig(values).cfg, secrets);
-    assert.deepStrictEqual(Object.keys(values), []);
+    const { cfg, updates } = fakeConfig({});
+    await migrateLegacyBackend(cfg, secrets);
+    assert.deepStrictEqual(updates, []);
     assert.deepStrictEqual(secrets.calls, []);
-    assert.strictEqual(globalVal("backends"), undefined);
   });
 
   test("keeps configured backends untouched", async () => {
     await cfg.update(
-      "backends",
-      [{ id: "x", name: "n", url: "https://x.example.com" }],
+      "backend.entries",
+      { n: "https://x.example.com" },
       vscode.ConfigurationTarget.Global,
     );
     const secrets = fakeSecrets({ "cube.apiKey": "k1" });
@@ -157,25 +167,9 @@ suite("migrateLegacyBackend", () => {
       fakeConfig({ "api.url": "https://oss.example.com" }).cfg,
       secrets,
     );
-    const backends = globalVal("backends") as { id: string }[];
-    assert.strictEqual(backends.length, 1);
-    assert.strictEqual(backends[0].id, "x");
     assert.deepStrictEqual(secrets.calls, []);
-  });
-
-  test("converts a legacy string default bucket to the object form", async () => {
-    await cfg.update(
-      "backends",
-      [{ id: "x", name: "n", url: "https://x.example.com" }],
-      vscode.ConfigurationTarget.Global,
-    );
-    await migrateLegacyBackend(
-      fakeConfig({ "bucket.default": "photos" }).cfg,
-      fakeSecrets({}),
-    );
-    assert.deepStrictEqual(globalVal("bucket.default"), {
-      backend: "x",
-      bucket: "photos",
+    assert.deepStrictEqual(globalVal("backend.entries"), {
+      n: "https://x.example.com",
     });
   });
 });

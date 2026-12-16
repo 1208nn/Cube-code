@@ -43,6 +43,7 @@ Manage your Cube OSS in your code.
 | `Cube: Copy File URL` / `Open File`                    | 复制链接、打开（图片悬浮预览）              |
 | `Cube: Copy Relative Path`（含/不含 bucket 前缀）      | 复制文件相对路径                            |
 | `Cube: Set as Default Bucket` / `Clear Default Bucket` | 设置/清除当前工作区的默认 Bucket            |
+| `Cube: Rename` / `Set as Default Backend`（后端右键）  | 重命名后端、设为默认后端                    |
 | `Cube: Use Random File Name` / `Keep File Name`        | 切换上传时是否使用 UUID 文件名              |
 | `Cube: Convert to WebP` / `Keep Original Format`       | 切换上传时是否转换图片格式                  |
 | `Cube: Open Settings...` / 子菜单 `Settings...`        | 打开扩展设置                                |
@@ -51,8 +52,8 @@ Manage your Cube OSS in your code.
 
 | 设置                           | 默认值                                 | 说明                                                                      |
 | ------------------------------ | -------------------------------------- | ------------------------------------------------------------------------- |
-| `cube-oss.backends`            | `[]`                                   | 已配置的 Cube OSS 后端列表，每项含 id、名称与后端地址                     |
-| `cube-oss.bucket.default`      | `{}`                                   | 当前工作区的默认 Bucket，格式为 `{ backend, bucket }`                     |
+| `cube-oss.backend.entries`     | `{}`                                   | 后端列表（显示名称与 API 地址），可在设置里直接编辑                       |
+| `cube-oss.default.bucket`      | `""`                                   | 默认 Bucket 名，配合 `default.backend` 使用，建议用命令设置               |
 | `cube-oss.download.directory`  | `""`                                   | 默认下载目录                                                              |
 | `cube-oss.webp.convert`        | `true`                                 | 上传时转换白名单图片为 WebP                                               |
 | `cube-oss.webp.extensions`     | `.jpg/.jpeg/.png/.gif/.tif/.tiff/.bmp` | 允许转换的图片扩展名                                                      |

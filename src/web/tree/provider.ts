@@ -1,7 +1,12 @@
 import * as vscode from "vscode";
+import { AuthError } from "../api";
 import type { FileMeta } from "../api";
 import type { BackendRegistry } from "../backends";
-import { getDefaultBucketRef, shouldShowAllBuckets } from "../state";
+import {
+  getDefaultBackend,
+  getDefaultBucketRef,
+  shouldShowAllBuckets,
+} from "../state";
 import {
   cachedListing,
   dirCacheKey,
@@ -62,6 +67,10 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       if (resolved && !shouldShowAllBuckets())
         node = { kind: "bucket", ...resolved };
       else {
+        if (!shouldShowAllBuckets()) {
+          const backend = getDefaultBackend();
+          if (backend) return this.listBuckets(backend.id);
+        }
         const backends = this.registry.list();
         if (backends.length > 1)
           return backends.map((b) => ({
@@ -90,8 +99,14 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   private async listBuckets(backendId: string): Promise<CubeNode[]> {
     const backend = this.registry.get(backendId);
     if (!backend) return [];
-    const buckets = await backend.listBuckets();
-    return buckets.map((bucket) => ({ kind: "bucket", backendId, bucket }));
+    try {
+      const buckets = await backend.listBuckets();
+      return buckets.map((bucket) => ({ kind: "bucket", backendId, bucket }));
+    } catch (e) {
+      // No key yet: leave the view empty so its welcome takes over.
+      if (e instanceof AuthError) return [];
+      throw e;
+    }
   }
 
   private listFilesCached(

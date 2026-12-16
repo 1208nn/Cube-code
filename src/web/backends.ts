@@ -4,8 +4,10 @@ import { CubeClient } from "./api";
 import type { BackendConfig, BucketRef } from "./state";
 import {
   apiKeySecret,
+  backendIdFromUrl,
   backendNameFromUrl,
   getBackends,
+  getDefaultBackend,
   updateSetting,
 } from "./state";
 
@@ -39,18 +41,42 @@ export class BackendRegistry {
     await this.secrets.delete(apiKeySecret(id));
   }
 
-  async addBackend(name: string, url: string): Promise<BackendConfig> {
+  async hasApiKey(): Promise<boolean> {
+    for (const b of this.list())
+      if ((await this.secrets.get(apiKeySecret(b.id))) !== undefined)
+        return true;
+    return false;
+  }
+
+  /** Name is derived from the URL; duplicates get a numeric suffix. */
+  async addBackend(url: string): Promise<BackendConfig> {
+    const trimmed = url.trim();
+    const taken = new Set(this.list().map((b) => b.name));
+    const base = backendNameFromUrl(trimmed);
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} (${n})`;
     const backend: BackendConfig = {
-      id: crypto.randomUUID(),
-      name: name.trim() || backendNameFromUrl(url.trim()),
-      url: url.trim(),
+      id: backendIdFromUrl(trimmed),
+      name,
+      url: trimmed,
     };
     await this.write([...this.list(), backend]);
     return backend;
   }
 
   async updateBackend(id: string, url: string): Promise<void> {
-    await this.write(this.list().map((b) => (b.id === id ? { ...b, url } : b)));
+    const trimmed = url.trim();
+    const next = backendIdFromUrl(trimmed);
+    await this.write(
+      this.list().map((b) => (b.id === id ? { ...b, url: trimmed } : b)),
+    );
+    if (next !== id) {
+      const secret = await this.secrets.get(apiKeySecret(id));
+      if (secret !== undefined) {
+        await this.secrets.store(apiKeySecret(next), secret);
+        await this.secrets.delete(apiKeySecret(id));
+      }
+    }
   }
 
   async removeBackend(id: string): Promise<void> {
@@ -58,11 +84,20 @@ export class BackendRegistry {
     await this.secrets.delete(apiKeySecret(id));
   }
 
-  /** Dead backend yields undefined so callers re-ask, never guess. */
+  async renameBackend(id: string, name: string): Promise<void> {
+    // default.backend references the backend by name; keep it in sync.
+    const isDefault = getDefaultBackend()?.id === id;
+    await this.write(
+      this.list().map((b) => (b.id === id ? { ...b, name } : b)),
+    );
+    if (isDefault) await updateSetting("default.backend", name);
+  }
+
+  /** An unqualified bucket uses the first backend; a named one must match exactly. */
   resolveBucketRef(
     ref: BucketRef,
   ): { backendId: string; bucket: string } | undefined {
-    const backend = this.pick(ref.backend);
+    const backend = ref.backend ? this.pick(ref.backend) : this.pick();
     return backend && { backendId: backend.id, bucket: ref.bucket };
   }
 
@@ -75,6 +110,9 @@ export class BackendRegistry {
   }
 
   private async write(backends: BackendConfig[]): Promise<void> {
-    await updateSetting("backends", backends);
+    await updateSetting(
+      "backend.entries",
+      Object.fromEntries(backends.map((b) => [b.name, b.url])),
+    );
   }
 }

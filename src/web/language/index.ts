@@ -72,7 +72,7 @@ export function registerLanguageFeatures(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("cube-oss.references") ||
-        e.affectsConfiguration("cube-oss.backends")
+        e.affectsConfiguration("cube-oss.backend.entries")
       )
         // Every open document, not just the focused one: its diagnostics are
         // stale too and would only refresh on the next edit.

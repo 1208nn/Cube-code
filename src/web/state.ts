@@ -1,7 +1,5 @@
 import * as vscode from "vscode";
 
-const LEGACY_API_KEY = "cube.apiKey";
-
 // #region Multi-backend configuration
 export interface BackendConfig {
   id: string;
@@ -9,55 +7,58 @@ export interface BackendConfig {
   url: string;
 }
 
-export const getBackends = (): BackendConfig[] => {
-  const list = vscode.workspace
-    .getConfiguration("cube-oss")
-    .get<unknown>("backends");
-  // Hand-edited settings can hold anything; a non-array would break callers.
-  const isBackend = (b: unknown): b is BackendConfig => {
-    if (typeof b !== "object" || b === null) return false;
-    const { id, name, url } = b as Record<string, unknown>;
-    return (
-      typeof id === "string" &&
-      typeof name === "string" &&
-      typeof url === "string"
-    );
-  };
-  return Array.isArray(list) ? list.filter(isBackend) : [];
+/** Stable, URL-safe backend id derived from the URL (name-independent). */
+export const backendIdFromUrl = (url: string): string => {
+  const normalized = url.trim().replace(/\/+$/, "");
+  let fnv = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i++)
+    fnv = Math.imul(fnv ^ normalized.charCodeAt(i), 0x01000193);
+  return (fnv >>> 0).toString(16).padStart(8, "0");
 };
-
-export const apiKeySecret = (id: string): string => `cube.apiKey.${id}`;
 
 export const backendNameFromUrl = (url: string): string => {
   try {
     return new URL(url).hostname || "Cube";
   } catch {
-    // Unparsable/empty URL: keep the generic name.
     return "Cube";
   }
 };
 
-/** Default-bucket pin; `backend` is a backend id (name accepted for hand-edited settings). */
+export const getBackends = (): BackendConfig[] => {
+  const raw = vscode.workspace
+    .getConfiguration("cube-oss")
+    .get<unknown>("backend.entries");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  return Object.entries(raw as Record<string, unknown>)
+    .filter(
+      (e): e is [string, string] =>
+        Boolean(e[0].trim()) && typeof e[1] === "string",
+    )
+    .map(([name, url]) => ({ id: backendIdFromUrl(url), name, url }));
+};
+
+export const apiKeySecret = (id: string): string => `cube.apiKey.${id}`;
+
+/** Default-bucket pin; `backend` is a backend name. */
 export interface BucketRef {
   backend?: string;
   bucket: string;
 }
 
 export const getDefaultBucketRef = (): BucketRef | undefined => {
-  const raw = vscode.workspace
+  const cfg = vscode.workspace.getConfiguration("cube-oss");
+  const bucket = cfg.get<string>("default.bucket")?.trim();
+  if (!bucket) return undefined;
+  const backend = cfg.get<string>("default.backend")?.trim();
+  return backend ? { backend, bucket } : { bucket };
+};
+
+export const getDefaultBackend = (): BackendConfig | undefined => {
+  const name = vscode.workspace
     .getConfiguration("cube-oss")
-    .get<unknown>("bucket.default");
-  if (typeof raw === "string" && raw.trim()) return { bucket: raw.trim() };
-  if (raw && typeof raw === "object") {
-    // Hand-edited settings can hold anything; a non-string would break callers.
-    const { backend, bucket } = raw as Partial<BucketRef>;
-    if (typeof bucket === "string" && bucket.trim())
-      return {
-        backend: typeof backend === "string" ? backend.trim() : undefined,
-        bucket: bucket.trim(),
-      };
-  }
-  return undefined;
+    .get<string>("default.backend")
+    ?.trim();
+  return name ? getBackends().find((b) => b.name === name) : undefined;
 };
 
 /** Update a setting at workspace scope when it is defined there, else defaultTarget. */
@@ -74,47 +75,11 @@ export async function updateSetting<T>(
   await cfg.update(key, value, target);
 }
 
-/** Workspace → global walk over one setting's scopes. */
-async function updateSettingScopes(
-  key: string,
-  inspectFrom: vscode.WorkspaceConfiguration,
-  visit: (
-    current: unknown,
-    cfg: vscode.WorkspaceConfiguration,
-    target: vscode.ConfigurationTarget,
-  ) => Thenable<void>,
-): Promise<void> {
-  const root = vscode.workspace.getConfiguration("cube-oss");
-  await visit(
-    inspectFrom.inspect<unknown>(key)?.workspaceValue,
-    root,
-    vscode.ConfigurationTarget.Workspace,
-  );
-  await visit(
-    inspectFrom.inspect<unknown>(key)?.globalValue,
-    root,
-    vscode.ConfigurationTarget.Global,
-  );
-}
-
 export const setDefaultBucketRef = async (
   ref: BucketRef | undefined,
 ): Promise<void> => {
-  if (ref === undefined) {
-    await updateSettingScopes(
-      "bucket.default",
-      vscode.workspace.getConfiguration("cube-oss"),
-      (current, cfg, target) =>
-        current !== undefined
-          ? cfg.update("bucket.default", undefined, target)
-          : Promise.resolve(),
-    );
-    return;
-  }
-  const defaultTarget = vscode.workspace.workspaceFolders?.length
-    ? vscode.ConfigurationTarget.Workspace
-    : vscode.ConfigurationTarget.Global;
-  await updateSetting("bucket.default", ref, defaultTarget);
+  await updateSetting("default.bucket", ref?.bucket);
+  await updateSetting("default.backend", ref?.backend);
 };
 // #endregion
 
@@ -132,7 +97,8 @@ const RENAMED_KEYS = [
   ["convertWebp", "webp.convert"],
   ["webpConvertible", "webp.extensions"],
   ["apiUrl", "api.url"],
-  ["bucket", "bucket.default"],
+  ["bucket", "default.bucket"],
+  ["bucket.default", "default.bucket"],
   ["downloadDirectory", "download.directory"],
   ["useUuid", "filename.uuid"],
 ] as const;
@@ -181,63 +147,42 @@ export async function migrateRenamedSettings(): Promise<void> {
       await migrateSettingScope(cfg, legacy, current, target, scope);
 }
 
-/** One-time migration: legacy `api.url` + `cube.apiKey` secret → first backend entry. No-op once `backends` is populated. */
+/** One-time migration: v0.5.2's `api.url` + plain `cube.apiKey` secret → first backend entry. No-op once backends exist. */
 export async function migrateLegacyBackend(
   cfg: vscode.WorkspaceConfiguration,
   secrets: Pick<vscode.SecretStorage, "get" | "store" | "delete">,
 ): Promise<void> {
-  let backendId = getBackends()[0]?.id;
-  // Write the migrated backend where the legacy value lived, so a
-  // workspace-only api.url doesn't leak into global settings.
-  const inspected = cfg.inspect<unknown>("api.url");
-  const legacy =
-    inspected?.workspaceValue !== undefined
-      ? inspected.workspaceValue
-      : inspected?.globalValue;
+  if (getBackends().length) return;
+  const inspected = cfg.inspect<string>("api.url");
+  const url = (inspected?.workspaceValue ?? inspected?.globalValue)?.trim();
+  if (!url) return;
   const target =
     inspected?.workspaceValue !== undefined
       ? vscode.ConfigurationTarget.Workspace
       : vscode.ConfigurationTarget.Global;
-  const legacyUrl =
-    !backendId && typeof legacy === "string" ? legacy.trim() : "";
-  if (legacyUrl) {
-    backendId = crypto.randomUUID();
-    await cfg.update(
-      "backends",
-      [{ id: backendId, name: backendNameFromUrl(legacyUrl), url: legacyUrl }],
-      target,
-    );
-    const legacyKey = await secrets.get(LEGACY_API_KEY);
-    if (legacyKey) {
-      await secrets.store(apiKeySecret(backendId), legacyKey);
-      await secrets.delete(LEGACY_API_KEY);
-    }
-    try {
-      await cfg.update("api.url", undefined, target);
-    } catch {
-      // Restricted scope: the deprecated value simply stops taking effect.
-    }
+  // Secret first: a failure here leaves everything untouched for the retry.
+  const legacyKey = await secrets.get("cube.apiKey");
+  if (legacyKey !== undefined) {
+    await secrets.store(apiKeySecret(backendIdFromUrl(url)), legacyKey);
+    await secrets.delete("cube.apiKey");
   }
-  if (backendId)
-    await updateSettingScopes(
-      "bucket.default",
-      cfg,
-      async (current, scopeCfg, target) => {
-        if (typeof current !== "string" || !current.trim()) return;
-        const id = backendId;
-        await scopeCfg.update(
-          "bucket.default",
-          { backend: id, bucket: current.trim() },
-          target,
-        );
-      },
-    );
+  // Write where the legacy value lived, so a workspace-only api.url
+  // doesn't leak into global settings.
+  await cfg.update(
+    "backend.entries",
+    { [backendNameFromUrl(url)]: url },
+    target,
+  );
+  try {
+    await cfg.update("api.url", undefined, target);
+  } catch {
+    // Restricted scope: the deprecated value simply stops taking effect.
+  }
 }
 
 const setContext = (key: string, value: unknown) =>
   void vscode.commands.executeCommand("setContext", key, value);
 
-// Drive view-title toggles via `when` context keys.
 export function syncToggleContextKeys(): void {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   setContext("cube-oss.filename.uuid", cfg.get("filename.uuid", false));

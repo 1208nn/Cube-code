@@ -4,6 +4,7 @@ import { AuthError, ConfigError } from "./api";
 import type { BackendRegistry } from "./backends";
 import type { BackendConfig, BucketRef } from "./state";
 import {
+  getDefaultBackend,
   getDefaultBucketRef,
   setDefaultBucketRef,
   setShowAllBuckets,
@@ -53,11 +54,12 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   const syncDefaultBucket = () => {
     const ref = getDefaultBucketRef();
     const resolved = ref && registry.resolveBucketRef(ref);
-    treeView.title = resolved?.bucket ?? viewTitle;
+    const backend = resolved ? undefined : getDefaultBackend();
+    treeView.title = resolved?.bucket ?? backend?.name ?? viewTitle;
     void vscode.commands.executeCommand(
       "setContext",
       "cube-oss.hasDefaultBucket",
-      Boolean(resolved),
+      Boolean(resolved ?? backend),
     );
   };
   syncDefaultBucket();
@@ -139,11 +141,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       )
         syncToggleContextKeys();
       if (
-        e.affectsConfiguration("cube-oss.bucket.default") ||
-        e.affectsConfiguration("cube-oss.backends")
+        e.affectsConfiguration("cube-oss.default.bucket") ||
+        e.affectsConfiguration("cube-oss.default.backend")
       ) {
         syncDefaultBucket();
-        if (e.affectsConfiguration("cube-oss.bucket.default")) tree.refresh();
+        tree.refresh();
       }
     }),
   );
@@ -163,6 +165,12 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     );
     return pick?.backend;
   };
+
+  // Tree commands accept a backend node; palette invocations pick one instead.
+  const pickBackendTarget = async (node?: CubeNode) =>
+    node?.kind === "backend"
+      ? { id: node.backendId, name: node.name }
+      : await pickBackend();
 
   const askApiKey = (name: string) =>
     vscode.window.showInputBox({
@@ -360,12 +368,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }),
 
     reg("cube.addBackend", async () => {
-      const name = await vscode.window.showInputBox({
-        title: vscode.l10n.t("Cube: Add Backend"),
-        prompt: vscode.l10n.t("Display name of the backend"),
-        ignoreFocusOut: true,
-      });
-      if (name === undefined) return;
       const url = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: Add Backend"),
         prompt: vscode.l10n.t(
@@ -376,8 +378,10 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         ignoreFocusOut: true,
       });
       if (!url?.trim()) return;
-      const backend = await registry.addBackend(name, url);
-      const key = await askApiKey(backend.name);
+      // The first backend's key comes from the walkthrough / tree welcome.
+      const first = registry.list().length === 0;
+      const backend = await registry.addBackend(url);
+      const key = first ? undefined : await askApiKey(backend.name);
       if (key?.trim()) await registry.setApiKey(backend.id, key.trim());
       await refreshAndNotify(
         vscode.l10n.t("Cube: Backend {0} added.", backend.name),
@@ -385,10 +389,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     }),
 
     reg("cube.removeBackend", async (node?: CubeNode) => {
-      const target: { id: string; name: string } | undefined =
-        node?.kind === "backend"
-          ? { id: node.backendId, name: node.name }
-          : await pickBackend();
+      const target = await pickBackendTarget(node);
       if (!target) return;
       const confirm = await confirmModal(
         vscode.l10n.t(
@@ -401,6 +402,40 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       await registry.removeBackend(target.id);
       await refreshAndNotify(
         vscode.l10n.t("Cube: Backend {0} removed.", target.name),
+      );
+    }),
+
+    reg("cube.renameBackend", async (node?: CubeNode) => {
+      const target = await pickBackendTarget(node);
+      if (!target) return;
+      const name = (
+        await vscode.window.showInputBox({
+          title: vscode.l10n.t("Cube: Rename Backend"),
+          prompt: vscode.l10n.t("New display name for {0}", target.name),
+          value: target.name,
+          validateInput: (v) =>
+            v.trim() &&
+            registry
+              .list()
+              .some((b) => b.name === v.trim() && b.id !== target.id)
+              ? vscode.l10n.t("A backend with this name already exists")
+              : undefined,
+          ignoreFocusOut: true,
+        })
+      )?.trim();
+      if (!name || name === target.name) return;
+      await registry.renameBackend(target.id, name);
+      await refreshAndNotify(vscode.l10n.t("Cube: Backend {0} renamed.", name));
+    }),
+
+    reg("cube.setDefaultBackend", async (node?: CubeNode) => {
+      const target = await pickBackendTarget(node);
+      if (!target) return;
+      // The old default bucket belongs to the previous backend; drop it.
+      await updateSetting("default.backend", target.name);
+      await updateSetting("default.bucket", undefined);
+      await refreshAndNotify(
+        vscode.l10n.t("Cube: {0} is now the default backend.", target.name),
       );
     }),
 
@@ -422,7 +457,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
                   : multi
                     ? b.name
                     : undefined,
-              ref: { backend: b.id, bucket },
+              ref: { backend: b.name, bucket },
             });
         } catch {
           // Skipping an unreachable backend beats failing the whole picker.
@@ -456,10 +491,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 
     reg("cube.setBucketAsDefault", async (node?: CubeNode) => {
       if (node?.kind !== "bucket") return;
-      await setDefaultBucketRef({
-        backend: node.backendId,
-        bucket: node.bucket,
-      });
+      const backend = registry
+        .list()
+        .find((b) => b.id === node.backendId)?.name;
+      if (!backend) return;
+      await setDefaultBucketRef({ backend, bucket: node.bucket });
       await vscode.window.showInformationMessage(
         vscode.l10n.t(
           "Cube: {0} set as the default bucket for this workspace.",
