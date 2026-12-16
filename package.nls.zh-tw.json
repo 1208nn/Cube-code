@@ -65,5 +65,7 @@
   "config.insert.template": "「插入格式」為「自訂」時使用的範本。佔位符：{bucket}、{key}（Bucket 內路徑）、{name}、{url}。",
   "command.insertFile": "在游標處插入",
   "productName": "立方儲存",
+  "configuration.transport": "傳輸",
+  "configuration.editorExperience": "編輯器體驗",
   "submenu.settings": "設定..."
 }

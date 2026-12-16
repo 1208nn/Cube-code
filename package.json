@@ -191,96 +191,107 @@
         "category": "Cube"
       }
     ],
-    "configuration": {
-      "title": "%productName%",
-      "properties": {
-        "cube-oss.backend.entries": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
+    "configuration": [
+      {
+        "properties": {
+          "cube-oss.backend.entries": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "markdownDescription": "%config.backend.entries%"
           },
-          "default": {},
-          "markdownDescription": "%config.backend.entries%"
-        },
-        "cube-oss.default.backend": {
-          "type": "string",
-          "default": "",
-          "scope": "resource",
-          "markdownDescription": "%config.default.backend%"
-        },
-        "cube-oss.default.bucket": {
-          "type": "string",
-          "default": "",
-          "scope": "resource",
-          "markdownDescription": "%config.default.bucket%"
-        },
-        "cube-oss.api.url": {
-          "type": "string",
-          "default": "",
-          "deprecationMessage": "%config.api.url.deprecated%",
-          "markdownDescription": "%config.api.url%"
-        },
-        "cube-oss.download.directory": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "%config.download.directory%"
-        },
-        "cube-oss.webp.convert": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "%config.webp.convert%"
-        },
-        "cube-oss.webp.extensions": {
-          "type": "array",
-          "items": {
-            "type": "string"
+          "cube-oss.default.backend": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "%config.default.backend%"
           },
-          "default": [
-            ".jpg",
-            ".jpeg",
-            ".png",
-            ".gif",
-            ".tif",
-            ".tiff",
-            ".bmp"
-          ],
-          "markdownDescription": "%config.webp.extensions%"
-        },
-        "cube-oss.filename.uuid": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "%config.filename.uuid%"
-        },
-        "cube-oss.references.patterns": {
-          "type": "array",
-          "items": {
-            "type": "string"
+          "cube-oss.default.bucket": {
+            "type": "string",
+            "default": "",
+            "scope": "resource",
+            "markdownDescription": "%config.default.bucket%"
+          }
+        }
+      },
+      {
+        "title": "%configuration.transport%",
+        "properties": {
+          "cube-oss.api.url": {
+            "type": "string",
+            "default": "",
+            "deprecationMessage": "%config.api.url.deprecated%",
+            "markdownDescription": "%config.api.url%"
           },
-          "default": [],
-          "markdownDescription": "%config.references.patterns%"
-        },
-        "cube-oss.insert.format": {
-          "type": "string",
-          "enum": [
-            "relativePath",
-            "fullPath",
-            "custom"
-          ],
-          "enumDescriptions": [
-            "%config.insert.format.relativePath%",
-            "%config.insert.format.fullPath%",
-            "%config.insert.format.custom%"
-          ],
-          "default": "relativePath",
-          "markdownDescription": "%config.insert.format%"
-        },
-        "cube-oss.insert.template": {
-          "type": "string",
-          "default": "<NuxtImg src=\"{bucket}/{key}\" />",
-          "markdownDescription": "%config.insert.template%"
+          "cube-oss.download.directory": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "%config.download.directory%"
+          },
+          "cube-oss.webp.convert": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.webp.convert%"
+          },
+          "cube-oss.webp.extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              ".jpg",
+              ".jpeg",
+              ".png",
+              ".gif",
+              ".tif",
+              ".tiff",
+              ".bmp"
+            ],
+            "markdownDescription": "%config.webp.extensions%"
+          },
+          "cube-oss.filename.uuid": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%config.filename.uuid%"
+          }
+        }
+      },
+      {
+        "title": "%configuration.editorExperience%",
+        "properties": {
+          "cube-oss.references.patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "%config.references.patterns%"
+          },
+          "cube-oss.insert.format": {
+            "type": "string",
+            "enum": [
+              "relativePath",
+              "fullPath",
+              "custom"
+            ],
+            "enumDescriptions": [
+              "%config.insert.format.relativePath%",
+              "%config.insert.format.fullPath%",
+              "%config.insert.format.custom%"
+            ],
+            "default": "relativePath",
+            "markdownDescription": "%config.insert.format%"
+          },
+          "cube-oss.insert.template": {
+            "type": "string",
+            "default": "<NuxtImg src=\"{bucket}/{key}\" />",
+            "markdownDescription": "%config.insert.template%"
+          }
         }
       }
-    },
+    ],
     "keybindings": [
       {
         "key": "delete",

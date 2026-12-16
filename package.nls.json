@@ -65,5 +65,7 @@
   "tool.readFile": "Read File",
   "tool.deleteFile": "Delete File",
   "productName": "Cube OSS",
+  "configuration.transport": "Transport",
+  "configuration.editorExperience": "Editor Experience",
   "submenu.settings": "Settings..."
 }
