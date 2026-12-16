@@ -90,9 +90,13 @@ async function findUploadedKey(
         m.object_key === expected || m.object_key?.endsWith(`/${fileName}`),
     );
     if (named?.object_key) return named.object_key;
-    const newest = [...fresh].sort((a, b) =>
-      (b.last_modified ?? "").localeCompare(a.last_modified ?? ""),
-    )[0] as FileMeta | undefined;
+    const newest = fresh.reduce<FileMeta | undefined>(
+      (best, m) =>
+        !best || (m.last_modified ?? "") > (best.last_modified ?? "")
+          ? m
+          : best,
+      undefined,
+    );
     if (newest?.object_key) return newest.object_key;
   } catch {
     // Fall through to the predictable key below.

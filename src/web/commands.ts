@@ -872,7 +872,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
 // Longest common directory prefix, segment-boundary aware; "" = bucket root.
 function commonDir(paths: readonly string[]): string {
   const dirs = (p: string) => p.split("/").slice(0, -1);
-  let common = dirs(paths[0] ?? "");
+  let common = dirs(paths[0]);
   for (const p of paths) {
     const d = dirs(p);
     let i = 0;

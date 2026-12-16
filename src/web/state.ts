@@ -188,6 +188,3 @@ export function syncToggleContextKeys(): void {
   setContext("cube-oss.filename.uuid", cfg.get("filename.uuid", false));
   setContext("cube-oss.webp.convert", cfg.get("webp.convert", true));
 }
-
-export const syncBackendContext = (hasBackend: boolean): void =>
-  setContext("cube-oss.hasBackend", hasBackend);

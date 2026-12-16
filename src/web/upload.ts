@@ -49,7 +49,7 @@ export async function uploadFiles(
   bucket: string,
   location: string,
   items: UploadItem[],
-  onInvalidate?: (backendId: string, bucket: string, location: string) => void,
+  onInvalidate: (backendId: string, bucket: string, location: string) => void,
   token?: vscode.CancellationToken,
 ): Promise<void> {
   const prefs = getPrefs();
@@ -86,7 +86,7 @@ export async function uploadFiles(
     );
   } finally {
     tree.invalidate(client.id, bucket, location);
-    onInvalidate?.(client.id, bucket, location);
+    onInvalidate(client.id, bucket, location);
   }
   if (done)
     await vscode.window.showInformationMessage(

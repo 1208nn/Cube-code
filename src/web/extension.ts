@@ -7,7 +7,6 @@ import { registerLanguageFeatures } from "./language";
 import {
   migrateLegacyBackend,
   migrateRenamedSettings,
-  syncBackendContext,
   syncToggleContextKeys,
 } from "./state";
 import { CubeDragDropController, CubeTreeProvider } from "./tree";
@@ -27,7 +26,11 @@ export async function activate(
 
   const registry = new BackendRegistry(context.secrets);
   const syncContext = async () => {
-    syncBackendContext(registry.list().length > 0);
+    void vscode.commands.executeCommand(
+      "setContext",
+      "cube-oss.hasBackend",
+      registry.list().length > 0,
+    );
     await vscode.commands.executeCommand(
       "setContext",
       "cube-oss.hasApiKey",

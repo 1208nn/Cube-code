@@ -148,14 +148,9 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const location = parentLocation(key);
     const findMeta = (ms: FileMeta[]) =>
       ms.find((m) => m.object_key === key || m.name === baseName(key));
-    let meta = findMeta(
+    const meta = findMeta(
       await this.listFilesCached(backendId, bucket, location),
     );
-    if (!meta) {
-      // Stale fs cache: commands only invalidate the tree's.
-      this.dirCache.delete(dirCacheKey(backendId, bucket, location));
-      meta = findMeta(await this.listFilesCached(backendId, bucket, location));
-    }
     if (!meta) throw vscode.FileSystemError.FileNotFound(uri);
     if (meta.type === "dir") return DIR_STAT;
     return {

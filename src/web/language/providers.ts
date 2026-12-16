@@ -159,63 +159,56 @@ export function registerProviders(
           );
           const parsed = refPrefix(lineText);
           if (!parsed) return undefined;
-          try {
-            let results: { name: string; isDir: boolean }[] = [];
-            if (parsed.bucket) {
-              // The ref nearest the cursor names its backend; ownerless
-              // (custom pattern) refs try each backend.
-              const refs = extractRefs(lineText, getMatchers(deps));
-              const backendId = refs[refs.length - 1]?.backendId;
-              const matched = backendId
-                ? deps.registry.get(backendId)
-                : undefined;
-              const candidates = matched ? [matched] : deps.registry.list();
-              for (const b of candidates)
-                try {
-                  const entries = await vscode.workspace.fs.readDirectory(
-                    cubeUri(b.id, parsed.bucket, parsed.dir),
-                  );
-                  if (!entries.length) continue;
-                  results = entries.map(([name, type]) => ({
-                    name,
-                    isDir: type === vscode.FileType.Directory,
-                  }));
-                  break;
-                } catch {
-                  results = [];
-                }
-            } else {
-              const buckets = new Set<string>();
-              for (const b of deps.registry.list()) {
-                const backend = deps.registry.get(b.id);
-                if (!backend) continue;
-                try {
-                  for (const bucket of await backend.listBuckets())
-                    buckets.add(bucket);
-                } catch {}
+          let results: { name: string; isDir: boolean }[] = [];
+          if (parsed.bucket) {
+            // The ref nearest the cursor names its backend; ownerless
+            // (custom pattern) refs try each backend.
+            const refs = extractRefs(lineText, getMatchers(deps));
+            const backendId = refs[refs.length - 1]?.backendId;
+            const candidates = backendId
+              ? [backendId]
+              : deps.registry.list().map((b) => b.id);
+            for (const id of candidates)
+              try {
+                const entries = await vscode.workspace.fs.readDirectory(
+                  cubeUri(id, parsed.bucket, parsed.dir),
+                );
+                if (!entries.length) continue;
+                results = entries.map(([name, type]) => ({
+                  name,
+                  isDir: type === vscode.FileType.Directory,
+                }));
+                break;
+              } catch {
+                results = [];
               }
-              results = [...buckets].map((name) => ({ name, isDir: true }));
-            }
-            const range = new vscode.Range(
-              position.line,
-              position.character - parsed.partial.length,
-              position.line,
-              position.character,
-            );
-            return results.map(({ name, isDir }) => {
-              const item = new vscode.CompletionItem(
-                name,
-                isDir
-                  ? vscode.CompletionItemKind.Folder
-                  : vscode.CompletionItemKind.File,
-              );
-              item.insertText = isDir ? `${name}/` : name;
-              item.range = range;
-              return item;
-            });
-          } catch {
-            return undefined;
+          } else {
+            const buckets = new Set<string>();
+            for (const { id } of deps.registry.list())
+              try {
+                // list() and get() are both synchronous, so a listed backend always resolves.
+                for (const bucket of await deps.registry.get(id)!.listBuckets())
+                  buckets.add(bucket);
+              } catch {}
+            results = [...buckets].map((name) => ({ name, isDir: true }));
           }
+          const range = new vscode.Range(
+            position.line,
+            position.character - parsed.partial.length,
+            position.line,
+            position.character,
+          );
+          return results.map(({ name, isDir }) => {
+            const item = new vscode.CompletionItem(
+              name,
+              isDir
+                ? vscode.CompletionItemKind.Folder
+                : vscode.CompletionItemKind.File,
+            );
+            item.insertText = isDir ? `${name}/` : name;
+            item.range = range;
+            return item;
+          });
         },
       },
       "/",
