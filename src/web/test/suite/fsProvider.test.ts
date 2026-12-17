@@ -67,26 +67,23 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/a.md");
 
     await provider.writeFile(uri, new Uint8Array([1]), options);
-    // Second save lands while the first upload is still in flight.
     await provider.writeFile(uri, new Uint8Array([2]), options);
     release();
     await tick();
     assert.deepStrictEqual(uploaded, [[1], [2]]);
 
-    // A later save still uploads after the flush loop finished.
     await provider.writeFile(uri, new Uint8Array([3]), options);
     await tick();
     assert.deepStrictEqual(uploaded, [[1], [2], [3]]);
   });
 
-  test("a save after the editor closed mid-upload reuses the running flush loop", async () => {
+  test("a save after editor close mid-upload reuses the flush loop", async () => {
     let releaseFirst: () => void = () => {};
     upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       if (uploaded.length === 1)
         await new Promise<void>((resolve) => (releaseFirst = resolve));
     };
-    // Intercept the close event so the "editor" can be closed mid-upload.
     const ws = vscode.workspace as {
       onDidCloseTextDocument: (
         listener: (d: { uri: vscode.Uri }) => unknown,
@@ -103,8 +100,8 @@ suite("CubeFileSystemProvider save", () => {
     try {
       provider.register();
       await provider.writeFile(uri, new Uint8Array([1]), options);
-      close({ uri }); // editor closed: draft discarded
-      await provider.writeFile(uri, new Uint8Array([2]), options); // reopen + save
+      close({ uri });
+      await provider.writeFile(uri, new Uint8Array([2]), options);
       releaseFirst();
       await tick();
       assert.deepStrictEqual(uploaded, [[1], [2]]);
@@ -113,7 +110,7 @@ suite("CubeFileSystemProvider save", () => {
     }
   });
 
-  test("force overwrite deletes the existing file, then re-uploads", async () => {
+  test("force overwrite deletes then re-uploads", async () => {
     // The overwrite prompt is only offered when the file really exists.
     listFiles = async () => [{ name: "exists.md", object_key: "exists.md" }];
 
@@ -136,14 +133,14 @@ suite("CubeFileSystemProvider save", () => {
     assert.deepStrictEqual(deleted, ["bucket/exists.md"]);
   });
 
-  test("an unrelated ApiError never triggers the delete prompt", async () => {
+  test("an unrelated ApiError shows no delete prompt", async () => {
     const prompts = stubPrompts();
 
     upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       throw new ApiError("Request failed (code 500)", 500);
     };
-    // Listing does not contain the file: the error is not "already exists".
+    // Not in the listing, so no "already exists" conflict.
     const uri = vscode.Uri.parse("cube://b/bucket/missing.md");
 
     try {
@@ -157,7 +154,7 @@ suite("CubeFileSystemProvider save", () => {
     assert.deepStrictEqual(deleted, []);
   });
 
-  test("does not treat a same-named folder as an existing file conflict", async () => {
+  test("a same-named folder is not a file conflict", async () => {
     const prompts = stubPrompts();
 
     listFiles = async () => [{ name: "docs", type: "dir" }];
@@ -194,7 +191,7 @@ suite("CubeFileSystemProvider invalidation", () => {
     };
   });
 
-  test("readDirectory after invalidation starts a new listing instead of reusing the in-flight one", async () => {
+  test("invalidation does not reuse the in-flight listing", async () => {
     const uri = vscode.Uri.parse("cube://b/bucket/docs/");
 
     const first = provider.readDirectory(uri);
@@ -205,7 +202,6 @@ suite("CubeFileSystemProvider invalidation", () => {
 
     const second = provider.readDirectory(uri);
     await tick();
-    // The stale listing is still in flight; readDirectory must fetch fresh data.
     assert.strictEqual(listed.length, 2);
 
     resolvers.forEach((resolve) => resolve());

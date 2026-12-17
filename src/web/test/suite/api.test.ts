@@ -115,7 +115,7 @@ suite("CubeClient download", () => {
     globalThis.fetch = originalFetch;
   });
 
-  test("assembles streamed chunks in order and reports bytes", async () => {
+  test("assembles chunks in order and reports bytes", async () => {
     globalThis.fetch = async () =>
       new Response(
         new ReadableStream<Uint8Array>({
@@ -164,7 +164,7 @@ suite("CubeClient download", () => {
     await assert.rejects(promise, isAbortError);
   });
 
-  test("limitBytes stops past the cap and cancels the body", async () => {
+  test("limitBytes cancels past the cap", async () => {
     let cancelled = false;
     globalThis.fetch = async () =>
       new Response(

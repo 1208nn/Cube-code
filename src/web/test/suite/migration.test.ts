@@ -29,7 +29,7 @@ suite("migrateSettingScope", () => {
   const scope = "globalValue" as const;
   const target = vscode.ConfigurationTarget.Global;
 
-  test("copies the legacy value to the new key, then clears the legacy key", async () => {
+  test("copies the legacy value and clears the legacy key", async () => {
     const { cfg, updates } = fakeConfig({ convertWebp: false });
     await migrateSettingScope(
       cfg,
@@ -44,7 +44,7 @@ suite("migrateSettingScope", () => {
     ]);
   });
 
-  test("keeps an existing new-key value and only clears the legacy key", async () => {
+  test("keeps the new-key value and only clears the legacy key", async () => {
     const { cfg, updates } = fakeConfig({
       convertWebp: false,
       "webp.convert": true,
@@ -81,7 +81,7 @@ suite("migrateRenamedSettings", () => {
     );
   });
 
-  test("leaves everything untouched when no legacy value was ever set", async () => {
+  test("untouched when no legacy value was set", async () => {
     await migrateRenamedSettings();
     assert.strictEqual(globalVal("webp.convert"), undefined);
     assert.strictEqual(globalVal("convertWebp"), undefined);

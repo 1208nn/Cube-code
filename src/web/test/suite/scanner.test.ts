@@ -64,7 +64,7 @@ suite("Cube reference scanner", () => {
     assert.strictEqual(refs[1].backendId, undefined);
   });
 
-  test("the more specific URL wins when backend URLs overlap", () => {
+  test("the more specific URL wins on overlap", () => {
     const matchers = buildMatchers(
       [
         { id: "short", url: "https://oss.example.com" },

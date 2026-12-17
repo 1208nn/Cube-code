@@ -40,7 +40,7 @@ suite("CubeTreeProvider invalidation", () => {
     };
   });
 
-  test("a rejected listing frees the in-flight slot for a fresh listing", async () => {
+  test("a rejected listing frees the in-flight slot", async () => {
     // Drop cache entries left over by earlier tests in this suite.
     provider.refresh();
     listFiles = async () => {
@@ -52,7 +52,6 @@ suite("CubeTreeProvider invalidation", () => {
     await tick();
     assert.strictEqual(listed.length, 1);
 
-    // The rejection evicts the entry; the next call starts a new listing.
     const second = provider.getChildren(node);
     await tick();
     assert.strictEqual(listed.length, 2);
@@ -61,7 +60,7 @@ suite("CubeTreeProvider invalidation", () => {
     await assert.rejects(second, /listing failed/);
   });
 
-  test("a settled stale listing does not evict the new in-flight listing", async () => {
+  test("a settled stale listing does not evict the new listing", async () => {
     provider.invalidate("b", "bucket", "docs");
     provider.getChildren(node).catch(() => {});
     await tick();
@@ -71,7 +70,6 @@ suite("CubeTreeProvider invalidation", () => {
     await tick();
     assert.strictEqual(listed.length, 2);
 
-    // The stale listing settles; it must not evict the new in-flight entry.
     resolvers[0]();
     await tick();
 
