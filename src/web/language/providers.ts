@@ -30,7 +30,7 @@ export const cubeUri = (
 function getMatchers(deps: LanguageDeps) {
   const config = vscode.workspace.getConfiguration("cube-oss");
   return buildMatchers(
-    deps.registry.list().map((b) => ({ id: b.id, url: b.url })),
+    deps.registry.list().map((b) => ({ id: b.id, url: b.url, cdn: b.cdn })),
     config.get("references.patterns", []),
   );
 }

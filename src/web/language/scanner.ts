@@ -42,16 +42,20 @@ export function buildDefaultPattern(
 // Custom patterns use named `bucket`/`key` groups or positional $1/$2.
 // Invalid regexes are skipped so one bad pattern can't disable the feature.
 export function buildMatchers(
-  backends: { id: string; url: string }[],
+  backends: { id: string; url: string; cdn?: string }[],
   patterns: string[],
 ): RefMatcher[] {
   // Skip empty URLs so the unanchored pattern can't hijack unrelated links;
   // longest first so overlaps favor the more specific backend (extractRefs
   // keeps the earliest matcher's span).
   const matchers = backends
-    .filter((b) => b.url.trim())
+    .flatMap((b) => [
+      { url: b.url, id: b.id },
+      ...(b.cdn?.trim() ? [{ url: b.cdn.trim(), id: b.id }] : []),
+    ])
+    .filter((s) => s.url.trim())
     .sort((a, b) => b.url.trim().length - a.url.trim().length)
-    .map((b) => buildDefaultPattern(b.url, b.id));
+    .map((s) => buildDefaultPattern(s.url, s.id));
   for (const pattern of patterns)
     try {
       matchers.push({ regex: new RegExp(pattern, "g") });

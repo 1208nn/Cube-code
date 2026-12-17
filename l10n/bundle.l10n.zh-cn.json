@@ -4,6 +4,7 @@
   "Create a folder under {0} (folders are created with the uploaded files)": "在 {0} 下新建文件夹（文件夹随上传的文件一起创建）",
   "Cube OSS backend URL is not configured": "Cube OSS 后端地址未配置",
   "Cube OSS backend URL, e.g. https://oss.example.com": "Cube OSS 后端地址，例如 https://oss.example.com",
+  "CDN URL for {0}, e.g. https://cdn.example.com; leave empty to disable. Only the domain differs from the backend URL.": "后端 {0} 的 CDN 地址，例如 https://cdn.example.com；留空表示不使用。仅域名与后端地址不同。",
   "Cube reference points to a missing file: {0}/{1}": "Cube 引用指向的文件不存在：{0}/{1}",
   "Cube: {0}": "Cube：{0}",
   "Cube: {0} Changes are still staged; edit and save again to retry.": "Cube：{0} 更改仍暂存；修改后再次保存即可重试。",
@@ -12,6 +13,7 @@
   "Cube: API key is missing or invalid. Run 'Cube: Set API Key' first.": "Cube：API Key 缺失或无效，请先执行“Cube: Set API Key”。",
   "Cube: API key saved.": "Cube：已保存 API Key。",
   "Cube: API URL saved.": "Cube：已保存 API 地址。",
+  "Cube: CDN URL saved.": "Cube：已保存 CDN 地址。",
   "Cube: Copied {0} file URLs.": "Cube：已复制 {0} 个文件地址。",
   "Cube: Copied {0} relative path(s).": "Cube：已复制 {0} 个相对路径。",
   "Cube: Copy {0} file URLs (copy manually)": "Cube：复制 {0} 个文件地址（请手动复制）",
@@ -42,6 +44,7 @@
   "Cube: Select a bucket": "Cube：选择 bucket",
   "Cube: Set API Key": "Cube：设置 API Key",
   "Cube: Set API URL": "Cube：设置 API 地址",
+  "Cube: Set CDN URL": "Cube：设置 CDN 地址",
   "Cube: Set the default bucket for this workspace": "Cube：设置当前工作区的默认 bucket",
   "Cube: text upload requires fileName.": "Cube：上传文本内容时必须提供 fileName。",
   "Cube: Uploaded {0} files to {1}.": "Cube：已上传 {0} 个文件到 {1}。",
@@ -105,6 +108,7 @@
   "Remove": "移除",
   "Remove backend {0}? Its API key is deleted too.": "移除后端 {0}？其 API Key 也会一并删除。",
   "URL cannot be empty": "URL 不能为空",
+  "URL must start with http:// or https://": "URL 必须以 http:// 或 https:// 开头",
   "A file named {0} already exists. Replace it?": "已存在同名文件 {0}。要替换它吗？",
   "Replace": "替换"
 }

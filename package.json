@@ -54,6 +54,11 @@
         "category": "Cube"
       },
       {
+        "command": "cube.setCdnUrl",
+        "title": "%command.setCdnUrl%",
+        "category": "Cube"
+      },
+      {
         "command": "cube.addBackend",
         "title": "%command.addBackend%",
         "category": "Cube"
@@ -201,6 +206,14 @@
             },
             "default": {},
             "markdownDescription": "%config.backend.entries%"
+          },
+          "cube-oss.backend.cdn": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "markdownDescription": "%config.backend.cdn%"
           },
           "cube-oss.default.backend": {
             "type": "string",
@@ -554,9 +567,14 @@
           "group": "1_api@2"
         },
         {
-          "command": "cube.clearApiKey",
+          "command": "cube.setCdnUrl",
           "when": "view == cubeExplorer",
           "group": "1_api@3"
+        },
+        {
+          "command": "cube.clearApiKey",
+          "when": "view == cubeExplorer",
+          "group": "1_api@4"
         },
         {
           "command": "cube.clearDefaultBucket",
@@ -579,6 +597,11 @@
           "command": "cube.setDefaultBackend",
           "when": "view == cubeExplorer && viewItem == backend",
           "group": "2_action@1"
+        },
+        {
+          "command": "cube.setCdnUrl",
+          "when": "view == cubeExplorer && viewItem == backend",
+          "group": "2_action@2"
         },
         {
           "command": "cube.removeBackend",

@@ -167,9 +167,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
   };
 
   // Tree commands accept a backend node; palette invocations pick one instead.
-  const pickBackendTarget = async (node?: CubeNode) =>
+  const pickBackendTarget = async (
+    node?: CubeNode,
+  ): Promise<BackendConfig | undefined> =>
     node?.kind === "backend"
-      ? { id: node.backendId, name: node.name }
+      ? registry.list().find((b) => b.id === node.backendId)
       : await pickBackend();
 
   const askApiKey = (name: string) =>
@@ -365,6 +367,29 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       if (!url?.trim()) return;
       await registry.updateBackend(backend.id, url.trim());
       await refreshAndNotify(vscode.l10n.t("Cube: API URL saved."));
+    }),
+
+    reg("cube.setCdnUrl", async (node?: CubeNode) => {
+      if (!registry.list().length)
+        return vscode.commands.executeCommand("cube.addBackend");
+      const backend = await pickBackendTarget(node);
+      if (!backend) return;
+      const cdn = await vscode.window.showInputBox({
+        title: vscode.l10n.t("Cube: Set CDN URL"),
+        prompt: vscode.l10n.t(
+          "CDN URL for {0}, e.g. https://cdn.example.com; leave empty to disable. Only the domain differs from the backend URL.",
+          backend.name,
+        ),
+        value: backend.cdn ?? "",
+        validateInput: (v) =>
+          v.trim() && !/^https?:\/\//i.test(v.trim())
+            ? vscode.l10n.t("URL must start with http:// or https://")
+            : undefined,
+        ignoreFocusOut: true,
+      });
+      if (cdn === undefined) return;
+      await registry.setCdnUrl(backend.id, cdn);
+      await refreshAndNotify(vscode.l10n.t("Cube: CDN URL saved."));
     }),
 
     reg("cube.addBackend", async () => {

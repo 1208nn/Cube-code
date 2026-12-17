@@ -8,6 +8,7 @@ import {
   backendNameFromUrl,
   getBackends,
   getDefaultBackend,
+  hasSettingValue,
   updateSetting,
 } from "./state";
 
@@ -93,6 +94,15 @@ export class BackendRegistry {
     if (isDefault) await updateSetting("default.backend", name);
   }
 
+  /** Empty input clears the CDN so public URLs fall back to the backend URL. */
+  async setCdnUrl(id: string, cdn: string): Promise<void> {
+    await this.write(
+      this.list().map((b) =>
+        b.id === id ? { ...b, cdn: cdn.trim() || undefined } : b,
+      ),
+    );
+  }
+
   /** An unqualified bucket uses the first backend; a named one must match exactly. */
   resolveBucketRef(
     ref: BucketRef,
@@ -103,7 +113,7 @@ export class BackendRegistry {
 
   private client(id: string): CubeClient {
     return new CubeClient(
-      () => this.list().find((b) => b.id === id)?.url ?? "",
+      () => this.list().find((b) => b.id === id),
       async () => this.secrets.get(apiKeySecret(id)),
       id,
     );
@@ -114,5 +124,12 @@ export class BackendRegistry {
       "backend.entries",
       Object.fromEntries(backends.map((b) => [b.name, b.url])),
     );
+    const cdn = Object.fromEntries(
+      // Already trimmed by getBackends/setCdnUrl.
+      backends.filter((b) => b.cdn).map((b) => [b.name, b.cdn!]),
+    );
+    // Don't seed an empty map for users who never touch the CDN.
+    if (Object.keys(cdn).length || hasSettingValue("backend.cdn"))
+      await updateSetting("backend.cdn", cdn);
   }
 }

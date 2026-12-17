@@ -5,6 +5,8 @@ export interface BackendConfig {
   id: string;
   name: string;
   url: string;
+  /** CDN origin for public file URLs; differs from `url` only by domain. */
+  cdn?: string;
 }
 
 /** Stable, URL-safe backend id derived from the URL (name-independent). */
@@ -25,16 +27,26 @@ export const backendNameFromUrl = (url: string): string => {
 };
 
 export const getBackends = (): BackendConfig[] => {
-  const raw = vscode.workspace
-    .getConfiguration("cube-oss")
-    .get<unknown>("backend.entries");
+  const cfg = vscode.workspace.getConfiguration("cube-oss");
+  const raw = cfg.get<unknown>("backend.entries");
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const cdnMap =
+    cfg.get<Record<string, string | undefined>>("backend.cdn") ?? {};
   return Object.entries(raw as Record<string, unknown>)
     .filter(
       (e): e is [string, string] =>
         Boolean(e[0].trim()) && typeof e[1] === "string",
     )
-    .map(([name, url]) => ({ id: backendIdFromUrl(url), name, url }));
+    .map(([name, url]) => {
+      const cdn = cdnMap[name];
+      return {
+        id: backendIdFromUrl(url),
+        name,
+        url,
+        // Settings JSON may hold anything; tolerate garbage like entries do.
+        cdn: typeof cdn === "string" && cdn.trim() ? cdn.trim() : undefined,
+      };
+    });
 };
 
 export const apiKeySecret = (id: string): string => `cube.apiKey.${id}`;
@@ -74,6 +86,13 @@ export async function updateSetting<T>(
       : defaultTarget;
   await cfg.update(key, value, target);
 }
+
+export const hasSettingValue = (key: string): boolean => {
+  const i = vscode.workspace.getConfiguration("cube-oss").inspect<unknown>(key);
+  return [i?.globalValue, i?.workspaceValue, i?.workspaceFolderValue].some(
+    (v) => v !== undefined,
+  );
+};
 
 export const workspaceTarget = (): vscode.ConfigurationTarget =>
   vscode.workspace.workspaceFolders

@@ -12,7 +12,7 @@ const noop = () => {};
 const DATA = new Uint8Array([1]);
 const client = () =>
   new CubeClient(
-    () => "https://oss.example.com/",
+    () => ({ url: "https://oss.example.com/" }),
     async () => "key",
   );
 

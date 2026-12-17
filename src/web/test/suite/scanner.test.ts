@@ -81,6 +81,28 @@ suite("Cube reference scanner", () => {
     assert.strictEqual(refs[0].bucket, "photos");
   });
 
+  test("cdn origin matches with its owning backend id", () => {
+    const matchers = buildMatchers(
+      [
+        { id: "a", url: "https://a.example.com" },
+        {
+          id: "cdn",
+          url: "https://oss.example.com",
+          cdn: "https://cdn.example.com",
+        },
+      ],
+      [],
+    );
+    assert.strictEqual(matchers.length, 3);
+    const refs = extractRefs(
+      "https://cdn.example.com/files/photos/x.png",
+      matchers,
+    );
+    assert.strictEqual(refs.length, 1);
+    assert.strictEqual(refs[0].backendId, "cdn");
+    assert.strictEqual(refs[0].bucket, "photos");
+  });
+
   test("extractRefs respects max", () => {
     const matcher = buildDefaultPattern("https://oss.example.com");
     const text = [

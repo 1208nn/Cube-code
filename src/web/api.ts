@@ -75,15 +75,26 @@ export interface StorageBackend {
 
 export class CubeClient implements StorageBackend {
   constructor(
-    private readonly getApiUrl: () => string,
+    private readonly getBackend: () =>
+      { url: string; cdn?: string } | undefined,
     private readonly getKey: () => Promise<string | undefined>,
     readonly id = "",
   ) {}
 
+  private normalized(origin: string | undefined): string {
+    const base = origin?.trim();
+    if (!base) throw new ConfigError();
+    return base.endsWith("/") ? base : `${base}/`;
+  }
+
   private baseUrl(): string {
-    const url = this.getApiUrl().trim();
-    if (!url) throw new ConfigError();
-    return url.endsWith("/") ? url : `${url}/`;
+    return this.normalized(this.getBackend()?.url);
+  }
+
+  private publicBase(): string {
+    // cdn is trimmed non-empty or undefined by construction (state.ts).
+    const backend = this.getBackend();
+    return this.normalized(backend?.cdn ?? backend?.url);
   }
 
   // XHR is the only browser API that reports upload progress; fetch cannot.
@@ -233,12 +244,12 @@ export class CubeClient implements StorageBackend {
 
   /** Public (unauthenticated) file URL. */
   fileUrl(bucket: string, objectKey: string): string {
-    return `${this.baseUrl()}files/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
+    return `${this.publicBase()}files/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
 
   /** Public (unauthenticated) image thumbnail URL. */
   thumbnailUrl(bucket: string, objectKey: string): string {
-    return `${this.baseUrl()}thumbnails/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
+    return `${this.publicBase()}thumbnails/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
 
   async download(
