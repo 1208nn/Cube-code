@@ -9,7 +9,7 @@ on:
       release:
         description: "Create a GitHub Release"
         type: boolean
-        default: false
+        default: true
 
 jobs:
   publish:
