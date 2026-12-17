@@ -1,5 +1,15 @@
 # Change Log
 
+## [0.6.1] - 2026-12-17
+
+### 新增
+
+- 扩展现已发布到 Open VSX 市场，VSCodium 等编辑器可在 [Open VSX](https://open-vsx.org/extension/Shy/cube-oss) 安装。
+
+### 变更
+
+- 设置页拆分为多个分组，并添加小标题和导航。
+
 ## [0.6.0] - 2026-12-16
 
 ### 新增
