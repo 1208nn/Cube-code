@@ -20,6 +20,7 @@ jobs:
           runtime: node@26
           cache: true
       - run: pnx @vscode/vsce publish --oidc
+      - run: pnx ovsx publish --trusted-publishing
 
   release:
     needs: publish
