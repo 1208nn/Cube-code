@@ -29,8 +29,8 @@ suite("migrateSettingScope", () => {
   const scope = "globalValue" as const;
   const target = vscode.ConfigurationTarget.Global;
 
-  test("copies the legacy value and clears the legacy key", async () => {
-    const { cfg, updates } = fakeConfig({ convertWebp: false });
+  const migrate = async (values: Record<string, unknown>) => {
+    const { cfg, updates } = fakeConfig(values);
     await migrateSettingScope(
       cfg,
       "convertWebp",
@@ -38,37 +38,25 @@ suite("migrateSettingScope", () => {
       target,
       scope,
     );
-    assert.deepStrictEqual(updates, [
+    return updates;
+  };
+
+  test("copies the legacy value and clears the legacy key", async () => {
+    assert.deepStrictEqual(await migrate({ convertWebp: false }), [
       ["webp.convert", false],
       ["convertWebp", undefined],
     ]);
   });
 
   test("keeps the new-key value and only clears the legacy key", async () => {
-    const { cfg, updates } = fakeConfig({
-      convertWebp: false,
-      "webp.convert": true,
-    });
-    await migrateSettingScope(
-      cfg,
-      "convertWebp",
-      "webp.convert",
-      target,
-      scope,
+    assert.deepStrictEqual(
+      await migrate({ convertWebp: false, "webp.convert": true }),
+      [["convertWebp", undefined]],
     );
-    assert.deepStrictEqual(updates, [["convertWebp", undefined]]);
   });
 
   test("does nothing when the legacy key is unset", async () => {
-    const { cfg, updates } = fakeConfig({});
-    await migrateSettingScope(
-      cfg,
-      "convertWebp",
-      "webp.convert",
-      target,
-      scope,
-    );
-    assert.deepStrictEqual(updates, []);
+    assert.deepStrictEqual(await migrate({}), []);
   });
 });
 

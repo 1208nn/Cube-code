@@ -4,6 +4,7 @@ import type { FileMeta, StorageBackend } from "../../api";
 import { ApiError } from "../../api";
 import type { BackendRegistry } from "../../backends";
 import { CubeFileSystemProvider } from "../../fs/provider";
+import { fakeBackend } from "./backendStub";
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -12,18 +13,13 @@ const deleted: string[] = [];
 let upload: StorageBackend["upload"] = async () => {};
 let listFiles: StorageBackend["listFiles"] = async () => [];
 
-const backend: StorageBackend = {
-  id: "b",
-  listBuckets: async () => [],
+const backend = fakeBackend({
   listFiles: (...args) => listFiles(...args),
   upload: (...args) => upload(...args),
   delete: async (bucket, objectKey) => {
     deleted.push(`${bucket}/${objectKey}`);
   },
-  fileUrl: () => "",
-  thumbnailUrl: () => "",
-  download: async () => ({ bytes: new Uint8Array(), truncated: false }),
-};
+});
 const registry = { get: () => backend } as unknown as BackendRegistry;
 
 suite("CubeFileSystemProvider save", () => {
@@ -78,11 +74,11 @@ suite("CubeFileSystemProvider save", () => {
   });
 
   test("a save after editor close mid-upload reuses the flush loop", async () => {
-    let releaseFirst: () => void = () => {};
+    let release: () => void = () => {};
     upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       if (uploaded.length === 1)
-        await new Promise<void>((resolve) => (releaseFirst = resolve));
+        await new Promise<void>((resolve) => (release = resolve));
     };
     const ws = vscode.workspace as {
       onDidCloseTextDocument: (
@@ -102,7 +98,7 @@ suite("CubeFileSystemProvider save", () => {
       await provider.writeFile(uri, new Uint8Array([1]), options);
       close({ uri });
       await provider.writeFile(uri, new Uint8Array([2]), options);
-      releaseFirst();
+      release();
       await tick();
       assert.deepStrictEqual(uploaded, [[1], [2]]);
     } finally {

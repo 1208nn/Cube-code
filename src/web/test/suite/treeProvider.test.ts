@@ -2,6 +2,7 @@ import * as assert from "assert";
 import type { FileMeta, StorageBackend } from "../../api";
 import type { BackendRegistry } from "../../backends";
 import { CubeTreeProvider } from "../../tree";
+import { fakeBackend } from "./backendStub";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -10,16 +11,7 @@ suite("CubeTreeProvider invalidation", () => {
   const resolvers: Array<() => void> = [];
   let listFiles: StorageBackend["listFiles"] = async () => [];
 
-  const backend: StorageBackend = {
-    id: "b",
-    listBuckets: async () => [],
-    listFiles: (...args) => listFiles(...args),
-    upload: async () => {},
-    delete: async () => {},
-    fileUrl: () => "",
-    thumbnailUrl: () => "",
-    download: async () => ({ bytes: new Uint8Array(), truncated: false }),
-  };
+  const backend = fakeBackend({ listFiles: (...args) => listFiles(...args) });
   const registry = { get: () => backend } as unknown as BackendRegistry;
   const provider = new CubeTreeProvider(registry, () => true);
   const node = {

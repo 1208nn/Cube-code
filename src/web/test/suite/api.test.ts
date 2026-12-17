@@ -16,6 +16,23 @@ const client = () =>
     async () => "key",
   );
 
+const download = (
+  onProgress?: (loaded: number, total: number) => void,
+  signal?: AbortSignal,
+  offset?: number,
+  limit?: number,
+) => client().download("bucket", "a.bin", onProgress, signal, offset, limit);
+
+// Response whose body enqueues chunks via the given controller.
+const streamResponse = (
+  body: (ctrl: ReadableStreamDefaultController<Uint8Array>) => void,
+  length: number,
+  cancel?: () => void,
+) =>
+  new Response(new ReadableStream<Uint8Array>({ start: body, cancel }), {
+    headers: { "content-length": String(length) },
+  });
+
 class FakeXhr {
   static nextStatus = 200;
   static progress: { loaded: number; total: number } | undefined;
@@ -117,21 +134,14 @@ suite("CubeClient download", () => {
 
   test("assembles chunks in order and reports bytes", async () => {
     globalThis.fetch = async () =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array([1, 2, 3]));
-            controller.enqueue(new Uint8Array([4, 5, 6, 7]));
-            controller.close();
-          },
-        }),
-        { headers: { "content-length": "7" } },
-      );
+      streamResponse((ctrl) => {
+        ctrl.enqueue(new Uint8Array([1, 2, 3]));
+        ctrl.enqueue(new Uint8Array([4, 5, 6, 7]));
+        ctrl.close();
+      }, 7);
     const seen: [number, number][] = [];
-    const { bytes } = await client().download(
-      "bucket",
-      "a.bin",
-      (loaded, total) => seen.push([loaded, total]),
+    const { bytes } = await download((loaded, total) =>
+      seen.push([loaded, total]),
     );
     assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4, 5, 6, 7]);
     assert.deepStrictEqual(seen, [
@@ -143,23 +153,13 @@ suite("CubeClient download", () => {
   test("abort while streaming rejects with AbortError", async () => {
     const controller = new AbortController();
     globalThis.fetch = async () =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(ctrl) {
-            controller.signal.addEventListener("abort", () =>
-              ctrl.error(new DOMException("Aborted", "AbortError")),
-            );
-            ctrl.enqueue(new Uint8Array([1, 2, 3]));
-          },
-        }),
-        { headers: { "content-length": "3" } },
-      );
-    const promise = client().download(
-      "bucket",
-      "a.bin",
-      () => {},
-      controller.signal,
-    );
+      streamResponse((ctrl) => {
+        controller.signal.addEventListener("abort", () =>
+          ctrl.error(new DOMException("Aborted", "AbortError")),
+        );
+        ctrl.enqueue(new Uint8Array([1, 2, 3]));
+      }, 3);
+    const promise = download(() => {}, controller.signal);
     controller.abort();
     await assert.rejects(promise, isAbortError);
   });
@@ -167,28 +167,17 @@ suite("CubeClient download", () => {
   test("limitBytes cancels past the cap", async () => {
     let cancelled = false;
     globalThis.fetch = async () =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(ctrl) {
-            ctrl.enqueue(new Uint8Array([1, 2]));
-            ctrl.enqueue(new Uint8Array([3, 4]));
-            ctrl.enqueue(new Uint8Array([5, 6]));
-            // Left open on purpose: cancel() on a closed body never reaches the source.
-          },
-          cancel() {
-            cancelled = true;
-          },
-        }),
-        { headers: { "content-length": "6" } },
+      streamResponse(
+        (ctrl) => {
+          ctrl.enqueue(new Uint8Array([1, 2]));
+          ctrl.enqueue(new Uint8Array([3, 4]));
+          ctrl.enqueue(new Uint8Array([5, 6]));
+          // Left open on purpose: cancel() on a closed body never reaches the source.
+        },
+        6,
+        () => (cancelled = true),
       );
-    const { bytes, truncated } = await client().download(
-      "bucket",
-      "a.bin",
-      undefined,
-      undefined,
-      0,
-      4,
-    );
+    const { bytes, truncated } = await download(undefined, undefined, 0, 4);
     assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4]);
     assert.strictEqual(truncated, true);
     assert.strictEqual(cancelled, true);
@@ -196,23 +185,11 @@ suite("CubeClient download", () => {
 
   test("a body that ends exactly on the limit is not truncated", async () => {
     globalThis.fetch = async () =>
-      new Response(
-        new ReadableStream<Uint8Array>({
-          start(ctrl) {
-            ctrl.enqueue(new Uint8Array([1, 2, 3, 4]));
-            ctrl.close();
-          },
-        }),
-        { headers: { "content-length": "4" } },
-      );
-    const { bytes, truncated } = await client().download(
-      "bucket",
-      "a.bin",
-      undefined,
-      undefined,
-      0,
-      4,
-    );
+      streamResponse((ctrl) => {
+        ctrl.enqueue(new Uint8Array([1, 2, 3, 4]));
+        ctrl.close();
+      }, 4);
+    const { bytes, truncated } = await download(undefined, undefined, 0, 4);
     assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4]);
     assert.strictEqual(truncated, false);
   });
