@@ -47,11 +47,11 @@ importers:
         specifier: ^4.1.5
         version: 4.1.5
       prettier:
-        specifier: 3.9.6
-        version: 3.9.6
+        specifier: ^3.10.3
+        version: 3.10.3
       prettier-plugin-packagejson:
         specifier: ^3.1.0
-        version: 3.1.0(prettier@3.9.6)
+        version: 3.1.0(prettier@3.10.3)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2466,10 +2466,10 @@ packages:
       prettier:
         optional: true
 
-  prettier@3.9.6:
+  prettier@3.10.3:
     resolution:
       {
-        integrity: sha512-OpN0zzVdiaiAhxpuuj5efpIS4sY9j7bY6uR5mnj5yPzGkdkjNKSJeUThPb60Jw29QuAZgA4o+/iB49kFiaBX6g==,
+        integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==,
       }
     engines: { node: ">=14" }
     hasBin: true
@@ -4729,13 +4729,13 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-packagejson@3.1.0(prettier@3.9.6):
+  prettier-plugin-packagejson@3.1.0(prettier@3.10.3):
     dependencies:
       sort-package-json: 4.1.0
     optionalDependencies:
-      prettier: 3.9.6
+      prettier: 3.10.3
 
-  prettier@3.9.6: {}
+  prettier@3.10.3: {}
 
   process-nextick-args@2.0.1: {}
 
