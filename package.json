@@ -205,13 +205,11 @@
           "cube-oss.default.backend": {
             "type": "string",
             "default": "",
-            "scope": "resource",
             "markdownDescription": "%config.default.backend%"
           },
           "cube-oss.default.bucket": {
             "type": "string",
             "default": "",
-            "scope": "resource",
             "markdownDescription": "%config.default.bucket%"
           }
         }

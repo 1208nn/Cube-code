@@ -75,11 +75,16 @@ export async function updateSetting<T>(
   await cfg.update(key, value, target);
 }
 
+export const workspaceTarget = (): vscode.ConfigurationTarget =>
+  vscode.workspace.workspaceFolders
+    ? vscode.ConfigurationTarget.Workspace
+    : vscode.ConfigurationTarget.Global;
+
 export const setDefaultBucketRef = async (
   ref: BucketRef | undefined,
 ): Promise<void> => {
-  await updateSetting("default.bucket", ref?.bucket);
-  await updateSetting("default.backend", ref?.backend);
+  await updateSetting("default.bucket", ref?.bucket, workspaceTarget());
+  await updateSetting("default.backend", ref?.backend, workspaceTarget());
 };
 // #endregion
 

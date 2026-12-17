@@ -10,6 +10,7 @@ import {
   setShowAllBuckets,
   syncToggleContextKeys,
   updateSetting,
+  workspaceTarget,
 } from "./state";
 import type { CubeNode } from "./tree";
 import { nodeKey, nodeUri } from "./tree";
@@ -431,8 +432,8 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       const target = await pickBackendTarget(node);
       if (!target) return;
       // The old default bucket belongs to the previous backend; drop it.
-      await updateSetting("default.backend", target.name);
-      await updateSetting("default.bucket", undefined);
+      await updateSetting("default.backend", target.name, workspaceTarget());
+      await updateSetting("default.bucket", undefined, workspaceTarget());
       await refreshAndNotify(
         vscode.l10n.t("Cube: {0} is now the default backend.", target.name),
       );
