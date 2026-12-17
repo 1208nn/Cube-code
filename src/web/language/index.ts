@@ -9,6 +9,29 @@ import {
 
 const DEBOUNCE_MS = 400;
 
+// Per-key debounce: the latest call wins; nothing fires after cancel/clear.
+class Debouncer {
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  schedule(key: string, ms: number, fn: () => void): void {
+    this.cancel(key);
+    this.timers.set(
+      key,
+      setTimeout(() => {
+        this.timers.delete(key);
+        fn();
+      }, ms),
+    );
+  }
+  cancel(key: string): void {
+    clearTimeout(this.timers.get(key));
+    this.timers.delete(key);
+  }
+  clearAll(): void {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+  }
+}
+
 export function registerLanguageFeatures(
   deps: LanguageDeps,
 ): vscode.Disposable[] {
@@ -17,7 +40,7 @@ export function registerLanguageFeatures(
   );
   // Regex scanning is language-independent; "file" excludes virtual/untitled docs.
   const selector: vscode.DocumentSelector = [{ scheme: "file" }];
-  const pending = new Map<string, ReturnType<typeof setTimeout>>();
+  const debouncer = new Debouncer();
 
   function validateNow(document: vscode.TextDocument): void {
     if (document.uri.scheme !== "file") return;
@@ -34,15 +57,8 @@ export function registerLanguageFeatures(
   }
 
   function validateDebounced(document: vscode.TextDocument): void {
-    const key = document.uri.toString();
-    const timer = pending.get(key);
-    if (timer) clearTimeout(timer);
-    pending.set(
-      key,
-      setTimeout(() => {
-        pending.delete(key);
-        validateNow(document);
-      }, DEBOUNCE_MS),
+    debouncer.schedule(document.uri.toString(), DEBOUNCE_MS, () =>
+      validateNow(document),
     );
   }
 
@@ -58,17 +74,11 @@ export function registerLanguageFeatures(
       if (editor) validateNow(editor.document);
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      const key = doc.uri.toString();
-      const timer = pending.get(key);
-      if (timer) clearTimeout(timer);
-      pending.delete(key);
+      debouncer.cancel(doc.uri.toString());
       collection.delete(doc.uri);
     }),
     // Debounced validations must not fire after deactivation.
-    new vscode.Disposable(() => {
-      for (const timer of pending.values()) clearTimeout(timer);
-      pending.clear();
-    }),
+    new vscode.Disposable(() => debouncer.clearAll()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("cube-oss.references") ||

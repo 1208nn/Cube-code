@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import type { StorageBackend } from "../api";
 import { ConfigError } from "../api";
 import type { BackendRegistry } from "../backends";
-import { formatBytes } from "../util";
+import { formatBytes, TtlMemo } from "../util";
 import type { CubeRef } from "./scanner";
 import { buildMatchers, decode, extractRefs } from "./scanner";
 
@@ -108,25 +108,15 @@ async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
 // re-stat the same reference many times per minute. invalidateStatCache
 // clears it wholesale, so individual entries only need the TTL expiry.
 const STAT_TTL = 30_000;
-const statCache = new Map<string, { at: number; value: Promise<StatResult> }>();
+const statMemo = new TtlMemo<StatResult>(STAT_TTL);
 
 export function invalidateStatCache(): void {
-  statCache.clear();
+  statMemo.clear();
 }
 
 function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   const cacheKey = `${ref.backendId ?? ""}|${ref.bucket}|${ref.key}`;
-  const now = Date.now();
-  const hit = statCache.get(cacheKey);
-  if (hit && now - hit.at < STAT_TTL) return hit.value;
-  // Only cache successes; a cached rejection would poison hover/diagnostics
-  // for the whole TTL.
-  const value = statRef(deps, ref).catch((e) => {
-    statCache.delete(cacheKey);
-    throw e;
-  });
-  statCache.set(cacheKey, { at: now, value });
-  return value;
+  return statMemo.get(cacheKey, () => statRef(deps, ref));
 }
 
 /** Owned refs link directly; ownerless ones resolve to the backend that has the file. */

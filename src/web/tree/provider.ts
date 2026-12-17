@@ -7,12 +7,7 @@ import {
   getDefaultBucketRef,
   shouldShowAllBuckets,
 } from "../state";
-import {
-  cachedListing,
-  dirCacheKey,
-  formatBytes,
-  invalidateDirCache,
-} from "../util";
+import { DirListCache, dirCacheKey, formatBytes } from "../util";
 import type { CubeNode } from "./types";
 import { nodeKey, nodeUri } from "./types";
 
@@ -28,14 +23,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   >();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
-  private readonly cache = new Map<string, FileMeta[]>();
-
-  // In-flight listings, so concurrent getChildren share one API call.
-  private readonly inFlight = new Map<string, Promise<FileMeta[]>>();
-
-  // Bumped on every invalidation; in-flight listings fetched before the bump
-  // must not write their now-stale result back into the cache.
-  private dirEpoch = 0;
+  private readonly listings = new DirListCache<FileMeta[]>();
 
   constructor(
     private readonly registry: BackendRegistry,
@@ -43,17 +31,12 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   ) {}
 
   refresh(): void {
-    this.dirEpoch++;
-    this.cache.clear();
-    this.inFlight.clear();
+    this.listings.clear();
     this._onDidChangeTreeData.fire();
   }
 
   invalidate(backendId: string, bucket: string, location: string): void {
-    // Clear ancestors too, or stale parents hide new files in the tree.
-    this.dirEpoch++;
-    invalidateDirCache(this.cache, backendId, bucket, location);
-    this.inFlight.clear();
+    this.listings.invalidate(backendId, bucket, location);
     this._onDidChangeTreeData.fire();
   }
 
@@ -83,10 +66,13 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     if (node.kind === "backend") return this.listBuckets(node.backendId);
     if (node.kind === "file") return [];
     const location = node.kind === "bucket" ? "" : node.path.replace(/\/$/, "");
-    const metas = await this.listFilesCached(
-      node.backendId,
-      node.bucket,
-      location,
+    const metas = await this.listings.list(
+      dirCacheKey(node.backendId, node.bucket, location),
+      // A backend removed mid-listing simply yields no children.
+      async () => {
+        const backend = this.registry.get(node.backendId);
+        return backend ? backend.listFiles(node.bucket, location) : [];
+      },
     );
     return metas.map((meta) =>
       this.metaToNode(node.backendId, node.bucket, location, meta),
@@ -105,24 +91,6 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       if (e instanceof AuthError) return [];
       throw e;
     }
-  }
-
-  private listFilesCached(
-    backendId: string,
-    bucket: string,
-    location: string,
-  ): Promise<FileMeta[]> {
-    return cachedListing(
-      this.cache,
-      this.inFlight,
-      dirCacheKey(backendId, bucket, location),
-      () => this.dirEpoch,
-      // A backend removed mid-listing simply yields no children.
-      async () => {
-        const backend = this.registry.get(backendId);
-        return backend ? backend.listFiles(bucket, location) : [];
-      },
-    );
   }
 
   metaToNode(

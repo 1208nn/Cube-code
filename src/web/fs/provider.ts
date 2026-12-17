@@ -2,12 +2,7 @@ import * as vscode from "vscode";
 import type { FileMeta, StorageBackend } from "../api";
 import { ApiError } from "../api";
 import type { BackendRegistry } from "../backends";
-import {
-  cachedListing,
-  dirCacheKey,
-  invalidateDirCache,
-  parentLocation,
-} from "../util";
+import { DirListCache, dirCacheKey, parentLocation } from "../util";
 
 // #region Helpers
 interface ParsedUri {
@@ -29,6 +24,11 @@ const DIR_STAT: vscode.FileStat = {
   size: 0,
 };
 
+interface SaveEntry {
+  draft?: Uint8Array;
+  loop?: Promise<void>;
+}
+
 // `cube://{backendId}/{bucket}/{key}`: reads use the public URL, saves re-upload.
 // The backend has no folder create/rename/delete APIs.
 // #endregion
@@ -39,22 +39,11 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   >();
   readonly onDidChangeFile = this._onDidChangeFile.event;
 
-  private readonly dirCache = new Map<string, FileMeta[]>();
+  private readonly listings = new DirListCache<FileMeta[]>();
 
-  // In-flight listings, so concurrent stat/readDirectory share one API call.
-  private readonly inFlight = new Map<string, Promise<FileMeta[]>>();
-
-  // Bumped on every invalidation; in-flight listings fetched before the bump
-  // must not write their now-stale result back into dirCache.
-  private dirEpoch = 0;
-
-  // writeFile returns immediately and uploads in the background; an overwrite
-  // prompt, if needed, happens during that upload.
-  private readonly pendingWrites = new Map<
-    string,
-    { uri: vscode.Uri; content: Uint8Array }
-  >();
-  private readonly flushing = new Set<string>();
+  // Save lifecycle per uri: { draft } = staged, { draft, loop } = flushing,
+  // { loop } = draining (editor closed mid-upload), no entry = idle.
+  private readonly saves = new Map<string, SaveEntry>();
 
   constructor(
     private readonly registry: BackendRegistry,
@@ -66,23 +55,22 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   ) {}
 
   register(): vscode.Disposable {
-    // Closing the editor discards an unconfirmed draft.
+    // Closing the editor discards an unconfirmed draft (a running loop keeps draining).
     return vscode.workspace.onDidCloseTextDocument((doc) => {
-      if (doc.uri.scheme === "cube")
-        this.pendingWrites.delete(doc.uri.toString());
+      if (doc.uri.scheme !== "cube") return;
+      const entry = this.saves.get(doc.uri.toString());
+      if (!entry) return;
+      entry.draft = undefined;
+      if (!entry.loop) this.saves.delete(doc.uri.toString());
     });
   }
 
   invalidateAll(): void {
-    this.dirEpoch++;
-    this.dirCache.clear();
-    this.inFlight.clear();
+    this.listings.clear();
   }
 
   invalidate(backendId: string, bucket: string, location: string): void {
-    this.dirEpoch++;
-    invalidateDirCache(this.dirCache, backendId, bucket, location);
-    this.inFlight.clear();
+    this.listings.invalidate(backendId, bucket, location);
   }
 
   watch(
@@ -110,11 +98,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     bucket: string,
     location: string,
   ): Promise<FileMeta[]> {
-    return cachedListing(
-      this.dirCache,
-      this.inFlight,
+    return this.listings.list(
       dirCacheKey(backendId, bucket, location),
-      () => this.dirEpoch,
       async () => {
         const backend = this.registry.get(backendId);
         if (!backend) throw vscode.FileSystemError.FileNotFound();
@@ -189,6 +174,12 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   // #endregion
 
+  private entry(key: string): SaveEntry {
+    let entry = this.saves.get(key);
+    if (!entry) this.saves.set(key, (entry = {}));
+    return entry;
+  }
+
   // #region Write
   // eslint-disable-next-line @typescript-eslint/require-await -- VS Code 接口要求返回 Promise，实际是 fire-and-forget
   async writeFile(
@@ -200,10 +191,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
     const pendingKey = uri.toString();
-    this.pendingWrites.set(pendingKey, { uri, content });
-    if (this.flushing.has(pendingKey)) return;
-    this.flushing.add(pendingKey);
-    void this.flushPending(pendingKey, uri)
+    const entry = this.entry(pendingKey);
+    entry.draft = content;
+    if (entry.loop) return;
+    entry.loop = this.flushPending(uri, entry)
       .catch((e: unknown) => {
         void vscode.window.showErrorMessage(
           vscode.l10n.t(
@@ -212,13 +203,13 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           ),
         );
       })
-      .finally(() => this.flushing.delete(pendingKey));
+      .finally(() => {
+        entry.loop = undefined;
+        if (!entry.draft) this.saves.delete(pendingKey);
+      });
   }
 
-  private async flushPending(
-    pendingKey: string,
-    uri: vscode.Uri,
-  ): Promise<void> {
+  private async flushPending(uri: vscode.Uri, entry: SaveEntry): Promise<void> {
     const { backendId, bucket, key: objKey } = this.parse(uri);
     const backend = this.backend(uri);
     const location = parentLocation(objKey);
@@ -232,10 +223,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     for (;;) {
       // Newest draft wins: a save during the upload replaces the content and
       // is uploaded by the next pass, so no edit is ever lost.
-      const draft = this.pendingWrites.get(pendingKey);
+      const { draft } = entry;
       if (!draft) return;
       try {
-        await upload(draft.content);
+        await upload(draft);
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
         // Only offer the destructive delete when the file actually exists;
@@ -257,7 +248,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
           overwriteLabel,
           vscode.l10n.t("Cancel"),
         );
-        if (!this.pendingWrites.has(pendingKey)) return;
+        if (!entry.draft) return;
         if (choice !== overwriteLabel) {
           await vscode.window.showInformationMessage(
             vscode.l10n.t(
@@ -271,13 +262,13 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       }
       // Break when the uploaded draft is still the newest one, or when the
       // draft was dropped (editor closed) — the upload completed either way.
-      const cur = this.pendingWrites.get(pendingKey);
-      if (!cur || cur === draft) break;
+      if (entry.draft && entry.draft !== draft) continue;
+      entry.draft = undefined;
+      break;
     }
 
     // An in-progress upload completes even if the editor closes; closing only
     // cancels an unconfirmed overwrite prompt (handled above).
-    this.pendingWrites.delete(pendingKey);
     this.touch(backendId, bucket, location);
     this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
     void vscode.window.showInformationMessage(

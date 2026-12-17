@@ -78,6 +78,42 @@ suite("CubeFileSystemProvider save", () => {
     assert.deepStrictEqual(uploaded, [[1], [2], [3]]);
   });
 
+  test("a save after the editor closed mid-upload reuses the running flush loop", async () => {
+    let releaseFirst: () => void = () => {};
+    upload = async (_bucket, _location, _name, data) => {
+      uploaded.push([...data]);
+      if (uploaded.length === 1)
+        await new Promise<void>((resolve) => (releaseFirst = resolve));
+    };
+    // Capture the close handler so the test can close the "editor" while the
+    // first upload is still in flight.
+    const workspaceStub = vscode.workspace as {
+      onDidCloseTextDocument: (
+        listener: (e: vscode.TextDocument) => unknown,
+      ) => vscode.Disposable;
+    };
+    const original = workspaceStub.onDidCloseTextDocument;
+    let closeHandler: (doc: vscode.TextDocument) => void = () => {};
+    workspaceStub.onDidCloseTextDocument = (listener) => {
+      closeHandler = listener;
+      return new vscode.Disposable(() => {});
+    };
+    const uri = vscode.Uri.parse("cube://b/bucket/reopen.md");
+    const options = { create: true, overwrite: true };
+
+    try {
+      provider.register();
+      await provider.writeFile(uri, new Uint8Array([1]), options);
+      closeHandler({ uri } as vscode.TextDocument); // editor closed: draft discarded
+      await provider.writeFile(uri, new Uint8Array([2]), options); // reopen + save
+      releaseFirst();
+      await tick();
+      assert.deepStrictEqual(uploaded, [[1], [2]]);
+    } finally {
+      workspaceStub.onDidCloseTextDocument = original;
+    }
+  });
+
   test("force overwrite deletes the existing file, then re-uploads", async () => {
     // The overwrite prompt is only offered when the file really exists.
     listFiles = async () => [{ name: "exists.md", object_key: "exists.md" }];

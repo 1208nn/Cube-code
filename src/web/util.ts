@@ -18,50 +18,78 @@ export const dirCacheKey = (
   location: string,
 ): string => `${backendId}::${bucket}::${location}`;
 
-/** Drop a dir listing plus its ancestors and the bucket root from a cache. */
-export function invalidateDirCache<T>(
-  cache: Map<string, T>,
-  backendId: string,
-  bucket: string,
-  location: string,
-): void {
-  const key = (loc: string) => dirCacheKey(backendId, bucket, loc);
-  cache.delete(key(location));
-  let ancestor = location;
-  while (ancestor.includes("/")) {
-    ancestor = ancestor.slice(0, ancestor.lastIndexOf("/"));
-    cache.delete(key(ancestor));
+// Dir-listing cache shared by tree + fs: cache hit wins, concurrent loads
+// share one promise.
+export class DirListCache<T> {
+  private readonly cache = new Map<string, T>();
+  private readonly inFlight = new Map<string, Promise<T>>();
+
+  // Bumped on invalidation: pre-bump listings must not write stale results back.
+  private epoch = 0;
+
+  list(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.cache.get(key);
+    if (cached) return Promise.resolve(cached);
+    let pending = this.inFlight.get(key);
+    if (!pending) {
+      const at = this.epoch;
+      this.inFlight.set(
+        key,
+        (pending = load().then((v) => {
+          if (at === this.epoch) this.cache.set(key, v);
+          return v;
+        })),
+      );
+      const settle = () => {
+        if (this.inFlight.get(key) === pending) this.inFlight.delete(key);
+      };
+      pending.then(settle, settle);
+    }
+    return pending;
   }
-  cache.delete(key(""));
+
+  // Drops the listing, its ancestors, and the bucket root: stale parents
+  // would hide new files.
+  invalidate(backendId: string, bucket: string, location: string): void {
+    this.epoch++;
+    const key = (loc: string) => dirCacheKey(backendId, bucket, loc);
+    this.cache.delete(key(location));
+    let ancestor = location;
+    while (ancestor.includes("/")) {
+      ancestor = ancestor.slice(0, ancestor.lastIndexOf("/"));
+      this.cache.delete(key(ancestor));
+    }
+    this.cache.delete(key(""));
+    this.inFlight.clear();
+  }
+
+  clear(): void {
+    this.epoch++;
+    this.cache.clear();
+    this.inFlight.clear();
+  }
 }
 
-// Shared dir-listing dedupe (tree + fs): cache hit wins, concurrent loads share
-// one promise, and a pre-bump listing is returned but kept out of the cache.
-export function cachedListing<T>(
-  cache: Map<string, T>,
-  inFlight: Map<string, Promise<T>>,
-  key: string,
-  epoch: () => number,
-  load: () => Promise<T>,
-): Promise<T> {
-  const cached = cache.get(key);
-  if (cached) return Promise.resolve(cached);
-  let pending = inFlight.get(key);
-  if (!pending) {
-    const at = epoch();
-    inFlight.set(
-      key,
-      (pending = load().then((v) => {
-        if (at === epoch()) cache.set(key, v);
-        return v;
-      })),
-    );
-    const settle = () => {
-      if (inFlight.get(key) === pending) inFlight.delete(key);
-    };
-    pending.then(settle, settle);
+// TTL memo: successes only; a failed load evicts itself (if still current).
+export class TtlMemo<T> {
+  private readonly entries = new Map<
+    string,
+    { at: number; value: Promise<T> }
+  >();
+  constructor(private readonly ttl: number) {}
+  get(key: string, load: () => Promise<T>): Promise<T> {
+    const hit = this.entries.get(key);
+    if (hit && Date.now() - hit.at < this.ttl) return hit.value;
+    const entry = { at: Date.now(), value: load() };
+    entry.value.catch(() => {
+      if (this.entries.get(key) === entry) this.entries.delete(key);
+    });
+    this.entries.set(key, entry);
+    return entry.value;
   }
-  return pending;
+  clear(): void {
+    this.entries.clear();
+  }
 }
 
 export const isAbortError = (e: unknown): boolean =>
