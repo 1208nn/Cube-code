@@ -5,7 +5,7 @@ import { ApiError } from "../../api";
 import type { BackendRegistry } from "../../backends";
 import { CubeFileSystemProvider } from "../../fs/provider";
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const uploaded: number[][] = [];
 const deleted: string[] = [];
@@ -55,6 +55,8 @@ suite("CubeFileSystemProvider save", () => {
     };
   };
 
+  const options = { create: true, overwrite: true };
+
   test("uploads the newest content when saves overlap", async () => {
     let release: () => void = () => {};
     upload = async (_bucket, _location, _name, data) => {
@@ -63,7 +65,6 @@ suite("CubeFileSystemProvider save", () => {
         await new Promise<void>((resolve) => (release = resolve));
     };
     const uri = vscode.Uri.parse("cube://b/bucket/a.md");
-    const options = { create: true, overwrite: true };
 
     await provider.writeFile(uri, new Uint8Array([1]), options);
     // Second save lands while the first upload is still in flight.
@@ -85,32 +86,30 @@ suite("CubeFileSystemProvider save", () => {
       if (uploaded.length === 1)
         await new Promise<void>((resolve) => (releaseFirst = resolve));
     };
-    // Capture the close handler so the test can close the "editor" while the
-    // first upload is still in flight.
-    const workspaceStub = vscode.workspace as {
+    // Intercept the close event so the "editor" can be closed mid-upload.
+    const ws = vscode.workspace as {
       onDidCloseTextDocument: (
-        listener: (e: vscode.TextDocument) => unknown,
+        listener: (d: { uri: vscode.Uri }) => unknown,
       ) => vscode.Disposable;
     };
-    const original = workspaceStub.onDidCloseTextDocument;
-    let closeHandler: (doc: vscode.TextDocument) => void = () => {};
-    workspaceStub.onDidCloseTextDocument = (listener) => {
-      closeHandler = listener;
+    const original = ws.onDidCloseTextDocument;
+    let close: (d: { uri: vscode.Uri }) => void = () => {};
+    ws.onDidCloseTextDocument = (listener) => {
+      close = listener;
       return new vscode.Disposable(() => {});
     };
     const uri = vscode.Uri.parse("cube://b/bucket/reopen.md");
-    const options = { create: true, overwrite: true };
 
     try {
       provider.register();
       await provider.writeFile(uri, new Uint8Array([1]), options);
-      closeHandler({ uri } as vscode.TextDocument); // editor closed: draft discarded
+      close({ uri }); // editor closed: draft discarded
       await provider.writeFile(uri, new Uint8Array([2]), options); // reopen + save
       releaseFirst();
       await tick();
       assert.deepStrictEqual(uploaded, [[1], [2]]);
     } finally {
-      workspaceStub.onDidCloseTextDocument = original;
+      ws.onDidCloseTextDocument = original;
     }
   });
 
@@ -127,10 +126,7 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/exists.md");
 
     try {
-      await provider.writeFile(uri, new Uint8Array([1]), {
-        create: true,
-        overwrite: true,
-      });
+      await provider.writeFile(uri, new Uint8Array([1]), options);
       await tick();
     } finally {
       prompts.restore();
@@ -151,11 +147,8 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/missing.md");
 
     try {
-      await provider.writeFile(uri, new Uint8Array([1]), {
-        create: true,
-        overwrite: true,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await provider.writeFile(uri, new Uint8Array([1]), options);
+      await tick(10);
     } finally {
       prompts.restore();
     }
@@ -174,11 +167,8 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/docs");
 
     try {
-      await provider.writeFile(uri, new Uint8Array([1]), {
-        create: true,
-        overwrite: true,
-      });
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await provider.writeFile(uri, new Uint8Array([1]), options);
+      await tick(10);
     } finally {
       prompts.restore();
     }
