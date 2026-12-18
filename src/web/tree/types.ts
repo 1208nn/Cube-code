@@ -4,19 +4,19 @@ import type { FileMeta } from "../types";
 export type CubeNode =
   | { kind: "backend"; backendId: string; name: string }
   | { kind: "bucket"; backendId: string; bucket: string }
-  | { kind: "dir"; backendId: string; bucket: string; path: string }
+  | { kind: "dir"; backendId: string; bucket: string; key: string }
   | {
       kind: "file";
       backendId: string;
       bucket: string;
-      path: string;
+      key: string;
       meta: FileMeta;
     };
 
 /** Object key for a node (files/dirs). Dir keys end with '/'. */
 export function nodeKey(node: CubeNode): string {
   if (node.kind === "bucket" || node.kind === "backend") return "";
-  return node.path;
+  return node.key;
 }
 
 // `cube://{backendId}/{bucket}/{key}` — bucket rides in the path so keys stay

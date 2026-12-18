@@ -48,7 +48,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       target.kind === "file"
         ? parentLocation(nodeKey(target))
         : target.kind === "dir"
-          ? target.path.replace(/\/$/, "")
+          ? target.key.replace(/\/$/, "")
           : "";
 
     const files: UploadItem[] = [];

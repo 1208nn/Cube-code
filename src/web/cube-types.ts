@@ -35,12 +35,13 @@ export interface FileListResp {
   file_list: FileMeta[];
 }
 
+/** Multipart form of `POST api/upload`. */
 export interface UploadForm {
-  file: Blob;
+  file: File;
   bucket: string;
   location?: string;
-  convert_webp?: boolean;
-  use_uuid?: boolean;
+  convert_webp?: "true" | "false";
+  use_uuid?: "true" | "false";
 }
 export interface UploadResp {
   object_key: string;
@@ -49,20 +50,4 @@ export interface UploadResp {
 export interface DeleteForm {
   bucket: string;
   object_key: string;
-}
-
-export interface UploadTokenReq {
-  bucket: string;
-  location?: string;
-  filename?: string;
-  convert_webp?: boolean;
-  use_uuid?: boolean;
-}
-export interface UploadTokenResp {
-  token: string;
-  expires_at: number;
-}
-
-export interface UploadWithTokenResp {
-  files: { object_key: string; url: string; receipt: string }[];
 }

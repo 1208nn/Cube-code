@@ -18,7 +18,7 @@ suite("CubeTreeProvider invalidation", () => {
     kind: "dir",
     backendId: "b",
     bucket: "bucket",
-    path: "docs/",
+    key: "docs/",
   } as const;
 
   setup(() => {

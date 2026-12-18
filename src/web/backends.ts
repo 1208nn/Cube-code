@@ -1,7 +1,6 @@
 import type * as vscode from "vscode";
-import type { StorageBackend } from "./types";
+import type { BackendConfig, BucketRef, StorageBackend } from "./types";
 import { CubeClient } from "./cube";
-import type { BackendConfig, BucketRef } from "./state";
 import {
   apiKeySecret,
   backendIdFromUrl,

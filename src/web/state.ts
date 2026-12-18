@@ -1,13 +1,7 @@
 import * as vscode from "vscode";
+import type { BackendConfig, BucketRef } from "./types";
 
 // #region Multi-backend configuration
-export interface BackendConfig {
-  id: string;
-  name: string;
-  url: string;
-  /** CDN origin for public file URLs; differs from `url` only by domain. */
-  cdn?: string;
-}
 
 /** Stable, URL-safe backend id derived from the URL (name-independent). */
 export const backendIdFromUrl = (url: string): string => {
@@ -50,12 +44,6 @@ export const getBackends = (): BackendConfig[] => {
 };
 
 export const apiKeySecret = (id: string): string => `cube.apiKey.${id}`;
-
-/** Default-bucket pin; `backend` is a backend name. */
-export interface BucketRef {
-  backend?: string;
-  bucket: string;
-}
 
 export const getDefaultBucketRef = (): BucketRef | undefined => {
   const cfg = vscode.workspace.getConfiguration("cube-oss");

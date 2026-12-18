@@ -1,8 +1,7 @@
 import * as vscode from "vscode";
-import type { StorageBackend } from "./types";
+import type { BackendConfig, BucketRef, StorageBackend } from "./types";
 import { AuthError, ConfigError } from "./api";
 import type { BackendRegistry } from "./backends";
-import type { BackendConfig, BucketRef } from "./state";
 import {
   getDefaultBackend,
   getDefaultBucketRef,
@@ -34,7 +33,7 @@ const confirmModal = async (message: string, label: string) =>
   (await vscode.window.showWarningMessage(message, { modal: true }, label)) ===
   label;
 
-export interface CommandDeps {
+interface CommandDeps {
   context: vscode.ExtensionContext;
   registry: BackendRegistry;
   tree: CubeTreeProvider;
@@ -189,7 +188,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       return {
         backendId: node.backendId,
         bucket: node.bucket,
-        location: node.kind === "dir" ? node.path.replace(/\/$/, "") : "",
+        location: node.kind === "dir" ? node.key.replace(/\/$/, "") : "",
       };
 
     const def = getDefaultBucketRef();
@@ -638,11 +637,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
         const crossBackend = new Set(targets.map((t) => t.backendId)).size > 1;
         const backendLabel = (id: string) =>
           registry.list().find((b) => b.id === id)?.name ?? id;
-        const prefix = commonDir(targets.map((t) => t.path));
+        const prefix = commonDir(targets.map((t) => t.key));
         const destName = (t: (typeof targets)[number]) => {
-          const base = t.path.startsWith(prefix)
-            ? t.path.slice(prefix.length)
-            : t.path;
+          const base = t.key.startsWith(prefix)
+            ? t.key.slice(prefix.length)
+            : t.key;
           if (scopes.size === 1) return base;
           // Cross-bucket downloads nest under the bucket; crossing backends
           // nests under the backend name too, so same-named buckets can't

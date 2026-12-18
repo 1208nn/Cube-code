@@ -4,13 +4,23 @@ import type { FileMeta, StorageBackend } from "./types";
 import type {
   BucketListResp,
   CommonRespWrap,
+  DeleteForm,
+  FileListQuery,
   FileListResp,
+  UploadForm,
   UploadResp,
 } from "./cube-types";
 import { ApiCode } from "./cube-types";
 import { ApiError, AuthError, ConfigError } from "./api";
 
 const abortError = () => new DOMException("Aborted", "AbortError");
+
+const toForm = (body: object): FormData => {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(body))
+    form.append(name, value as FormDataEntryValue);
+  return form;
+};
 
 /** Client for a Cube-go backend: Key header auth + `{code,msg,data}` wrap. */
 export class CubeClient implements StorageBackend {
@@ -136,7 +146,10 @@ export class CubeClient implements StorageBackend {
   }
 
   async listFiles(bucket: string, location: string): Promise<FileMeta[]> {
-    const params = new URLSearchParams({ bucket, location });
+    const params = new URLSearchParams({
+      bucket,
+      location,
+    } satisfies FileListQuery);
     const data = await this.request<FileListResp>(`api/files?${params}`);
     return data.file_list;
   }
@@ -150,25 +163,27 @@ export class CubeClient implements StorageBackend {
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const form = new FormData();
-    form.append("file", new Blob([data as BlobPart]), fileName);
-    form.append("bucket", bucket);
-    form.append("location", location);
-    form.append("convert_webp", opts.convertWebp ? "true" : "false");
-    form.append("use_uuid", opts.useUuid ? "true" : "false");
+    const body: UploadForm = {
+      file: new File([data as BlobPart], fileName),
+      bucket,
+      location,
+      convert_webp: opts.convertWebp ? "true" : "false",
+      use_uuid: opts.useUuid ? "true" : "false",
+    };
     await this.request<UploadResp>(
       "api/upload",
-      { method: "POST", body: form },
+      { method: "POST", body: toForm(body) },
       onProgress,
       signal,
     );
   }
 
   async delete(bucket: string, objectKey: string): Promise<void> {
-    const form = new FormData();
-    form.append("bucket", bucket);
-    form.append("object_key", objectKey);
-    await this.request<null>("api/delete", { method: "DELETE", body: form });
+    const body: DeleteForm = { bucket, object_key: objectKey };
+    await this.request<null>("api/delete", {
+      method: "DELETE",
+      body: toForm(body),
+    });
   }
 
   private encodedPath(objectKey: string): string {

@@ -65,7 +65,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     }
     if (node.kind === "backend") return this.listBuckets(node.backendId);
     if (node.kind === "file") return [];
-    const location = node.kind === "bucket" ? "" : node.path.replace(/\/$/, "");
+    const location = node.kind === "bucket" ? "" : node.key.replace(/\/$/, "");
     const metas = await this.listings.list(
       dirCacheKey(node.backendId, node.bucket, location),
       // A backend removed mid-listing simply yields no children.
@@ -100,12 +100,12 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     meta: FileMeta,
   ): CubeNode {
     if (meta.type === "dir") {
-      const path = location ? `${location}/${meta.name}/` : `${meta.name}/`;
-      return { kind: "dir", backendId, bucket, path };
+      const key = location ? `${location}/${meta.name}/` : `${meta.name}/`;
+      return { kind: "dir", backendId, bucket, key };
     }
-    const path =
+    const key =
       meta.object_key || (location ? `${location}/${meta.name}` : meta.name);
-    return { kind: "file", backendId, bucket, path, meta };
+    return { kind: "file", backendId, bucket, key, meta };
   }
 
   getTreeItem(node: CubeNode): vscode.TreeItem {
@@ -117,7 +117,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
           ? node.name
           : node.kind === "bucket"
             ? node.bucket
-            : (node.path.replace(/\/$/, "").split("/").pop() ?? node.path);
+            : (node.key.replace(/\/$/, "").split("/").pop() ?? node.key);
       const item = new vscode.TreeItem(
         label,
         vscode.TreeItemCollapsibleState.Collapsed,

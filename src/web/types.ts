@@ -9,7 +9,20 @@ export interface FileMeta {
   object_key: string;
 }
 
-/** One configured storage connection; 0.7.0 adds non-Cube implementations. */
+export interface BackendConfig {
+  id: string;
+  name: string;
+  url: string;
+  /** CDN origin for public file URLs; differs from `url` only by domain. */
+  cdn?: string;
+}
+
+/** `backend` is the backend name, not id. */
+export interface BucketRef {
+  backend?: string;
+  bucket: string;
+}
+
 export interface StorageBackend {
   readonly id: string;
   listBuckets(): Promise<string[]>;
