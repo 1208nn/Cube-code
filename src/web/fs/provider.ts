@@ -142,7 +142,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       type: vscode.FileType.File,
       ctime: 0,
       mtime: meta.last_modified ? Date.parse(meta.last_modified) || 0 : 0,
-      size: meta.size ?? 0,
+      size: meta.size,
     };
   }
 

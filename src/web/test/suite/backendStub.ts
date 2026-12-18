@@ -1,4 +1,14 @@
-import type { StorageBackend } from "../../api";
+import type { FileMeta, StorageBackend } from "../../api";
+
+/** Fills a FileMeta with defaults so stubs only state what a test reads. */
+export const file = (name: string, over: Partial<FileMeta> = {}): FileMeta => ({
+  name,
+  type: "text",
+  size: 0,
+  last_modified: "",
+  object_key: name,
+  ...over,
+});
 
 /** All-noop StorageBackend stub; pass overrides for the methods under test. */
 export const fakeBackend = (

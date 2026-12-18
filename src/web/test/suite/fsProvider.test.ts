@@ -4,7 +4,7 @@ import type { FileMeta, StorageBackend } from "../../api";
 import { ApiError } from "../../api";
 import type { BackendRegistry } from "../../backends";
 import { CubeFileSystemProvider } from "../../fs/provider";
-import { fakeBackend } from "./backendStub";
+import { fakeBackend, file } from "./backendStub";
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -108,7 +108,7 @@ suite("CubeFileSystemProvider save", () => {
 
   test("force overwrite deletes then re-uploads", async () => {
     // The overwrite prompt is only offered when the file really exists.
-    listFiles = async () => [{ name: "exists.md", object_key: "exists.md" }];
+    listFiles = async () => [file("exists.md")];
 
     const prompts = stubPrompts();
 
@@ -153,7 +153,9 @@ suite("CubeFileSystemProvider save", () => {
   test("a same-named folder is not a file conflict", async () => {
     const prompts = stubPrompts();
 
-    listFiles = async () => [{ name: "docs", type: "dir" }];
+    listFiles = async () => [
+      file("docs", { type: "dir", object_key: "docs/" }),
+    ];
     upload = async () => {
       throw new ApiError("Request failed (code 400)", 400);
     };
@@ -182,7 +184,7 @@ suite("CubeFileSystemProvider invalidation", () => {
     listFiles = async (bucket, location) => {
       listed.push(`${bucket}/${location}`);
       return new Promise<FileMeta[]>((resolve) =>
-        resolvers.push(() => resolve([{ name: "a.md", object_key: "a.md" }])),
+        resolvers.push(() => resolve([file("a.md")])),
       );
     };
   });

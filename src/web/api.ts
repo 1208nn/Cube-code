@@ -1,18 +1,27 @@
 import * as vscode from "vscode";
 import { isAbortError } from "./util";
 
+/** Entry kind in the file list; mirrors Cube-go's classifyMIME/getLocalFileType. */
+export type FileMetaType = "dir" | "text" | "json" | "image" | "binary";
+
+/** One entry of GET api/files (backend FileListElement; fields are always present). */
 export interface FileMeta {
   name: string;
-  type?: "dir" | "image";
-  size?: number;
-  last_modified?: string;
-  object_key?: string;
+  type: FileMetaType;
+  size: number;
+  last_modified: string;
+  object_key: string;
 }
 
 interface CommonRespWrap<T> {
   code: number;
   msg: string;
   data: T;
+}
+
+/** Payload of POST api/upload. */
+interface UploadResp {
+  object_key: string;
 }
 
 export class ApiError extends Error {
@@ -31,6 +40,9 @@ export class AuthError extends Error {
     this.name = "AuthError";
   }
 }
+
+// Cube-go reports auth failures as HTTP 200 + this code (apiException.NoPermission).
+const NO_PERMISSION_CODE = 200506;
 
 export class ConfigError extends Error {
   constructor(
@@ -187,8 +199,10 @@ export class CubeClient implements StorageBackend {
 
     // Any JSON that isn't the server's wrap is not success — HTTP 200 from a
     // proxy/gateway error page would otherwise read as a fake upload.
-    if (wrap && wrap.code !== 200)
+    if (wrap && wrap.code !== 200) {
+      if (wrap.code === NO_PERMISSION_CODE) throw new AuthError();
       throw wrap.msg ? new ApiError(wrap.msg, wrap.code) : fail(wrap.code);
+    }
 
     if (!resp.ok) throw fail(resp.status);
 
@@ -223,7 +237,7 @@ export class CubeClient implements StorageBackend {
     form.append("location", location);
     form.append("convert_webp", opts.convertWebp ? "true" : "false");
     form.append("use_uuid", opts.useUuid ? "true" : "false");
-    await this.request<unknown>(
+    await this.request<UploadResp>(
       "api/upload",
       { method: "POST", body: form },
       onProgress,
@@ -235,7 +249,7 @@ export class CubeClient implements StorageBackend {
     const form = new FormData();
     form.append("bucket", bucket);
     form.append("object_key", objectKey);
-    await this.request<unknown>("api/delete", { method: "DELETE", body: form });
+    await this.request<null>("api/delete", { method: "DELETE", body: form });
   }
 
   private encodedPath(objectKey: string): string {

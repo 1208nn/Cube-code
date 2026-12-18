@@ -294,7 +294,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
       nodeKey(t),
       onProgress,
       signal,
-      t.meta.size ?? 0,
+      t.meta.size,
     );
     await vscode.workspace.fs.writeFile(target, bytes);
     return true;
@@ -746,11 +746,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
             },
             async () => {
               const { bytes: data } = await backend.download(t.bucket, oldKey);
-              if (conflict)
-                await backend.delete(
-                  t.bucket,
-                  conflict.object_key ?? targetKey,
-                );
+              if (conflict) await backend.delete(t.bucket, conflict.object_key);
               await backend.upload(t.bucket, location, trimmedNewName, data, {
                 convertWebp: false,
                 useUuid: false,

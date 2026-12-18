@@ -2,7 +2,7 @@ import * as assert from "assert";
 import type { FileMeta, StorageBackend } from "../../api";
 import type { BackendRegistry } from "../../backends";
 import { CubeTreeProvider } from "../../tree";
-import { fakeBackend } from "./backendStub";
+import { fakeBackend, file } from "./backendStub";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -27,7 +27,7 @@ suite("CubeTreeProvider invalidation", () => {
     listFiles = async (bucket, location) => {
       listed.push(`${bucket}/${location}`);
       return new Promise<FileMeta[]>((resolve) =>
-        resolvers.push(() => resolve([{ name: "a.md", object_key: "a.md" }])),
+        resolvers.push(() => resolve([file("a.md")])),
       );
     };
   });

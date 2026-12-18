@@ -62,7 +62,7 @@ const noBackendText = (name: string | undefined): string =>
 function formatMeta(meta: FileMeta): string {
   if (meta.type === "dir") return `${meta.name}/`;
   const parts = [meta.name];
-  if (meta.size !== undefined) parts.push(formatBytes(meta.size));
+  if (meta.size) parts.push(formatBytes(meta.size));
   if (meta.last_modified) parts.push(meta.last_modified);
   if (meta.object_key) parts.push(meta.object_key);
   return parts.join("\t");
@@ -86,15 +86,11 @@ async function findUploadedKey(
       (m) => m.type !== "dir" && m.object_key && !known.has(m.object_key),
     );
     const named = fresh.find(
-      (m) =>
-        m.object_key === expected || m.object_key?.endsWith(`/${fileName}`),
+      (m) => m.object_key === expected || m.object_key.endsWith(`/${fileName}`),
     );
     if (named?.object_key) return named.object_key;
     const newest = fresh.reduce<FileMeta | undefined>(
-      (best, m) =>
-        !best || (m.last_modified ?? "") > (best.last_modified ?? "")
-          ? m
-          : best,
+      (best, m) => (!best || m.last_modified > best.last_modified ? m : best),
       undefined,
     );
     if (newest?.object_key) return newest.object_key;

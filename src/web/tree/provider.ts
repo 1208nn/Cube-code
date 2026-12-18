@@ -104,7 +104,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       return { kind: "dir", backendId, bucket, path };
     }
     const path =
-      meta.object_key ?? (location ? `${location}/${meta.name}` : meta.name);
+      meta.object_key || (location ? `${location}/${meta.name}` : meta.name);
     return { kind: "file", backendId, bucket, path, meta };
   }
 
@@ -141,8 +141,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     item.contextValue = isImage ? "image" : "file";
     item.iconPath = new vscode.ThemeIcon(isImage ? "file-media" : "file");
     item.resourceUri = uri;
-    if (node.meta.size !== undefined)
-      item.description = formatBytes(node.meta.size);
+    item.description = formatBytes(node.meta.size);
     const tooltip = new vscode.MarkdownString();
     tooltip.appendText(node.meta.name);
     if (node.meta.last_modified)
