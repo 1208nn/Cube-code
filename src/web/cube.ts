@@ -1,22 +1,14 @@
 import * as vscode from "vscode";
 import { isAbortError } from "./util";
 import type { FileMeta, StorageBackend } from "./types";
+import type {
+  BucketListResp,
+  CommonRespWrap,
+  FileListResp,
+  UploadResp,
+} from "./cube-types";
+import { ApiCode } from "./cube-types";
 import { ApiError, AuthError, ConfigError } from "./api";
-
-// --- Cube-go wire contract (pkg/response, apiException, controller payloads) ---
-
-interface CommonRespWrap<T> {
-  code: number;
-  msg: string;
-  data: T;
-}
-
-interface UploadResp {
-  object_key: string;
-}
-
-/** Auth failures arrive as HTTP 200 + this code (apiException.NoPermission). */
-const NO_PERMISSION_CODE = 200506;
 
 const abortError = () => new DOMException("Aborted", "AbortError");
 
@@ -136,7 +128,7 @@ export class CubeClient implements StorageBackend {
     // Any JSON that isn't the server's wrap is not success — HTTP 200 from a
     // proxy/gateway error page would otherwise read as a fake upload.
     if (wrap && wrap.code !== 200) {
-      if (wrap.code === NO_PERMISSION_CODE) throw new AuthError();
+      if (wrap.code === ApiCode.NoPermission) throw new AuthError();
       throw wrap.msg ? new ApiError(wrap.msg, wrap.code) : fail(wrap.code);
     }
 
@@ -146,15 +138,13 @@ export class CubeClient implements StorageBackend {
   }
 
   async listBuckets(): Promise<string[]> {
-    const data = await this.request<{ bucket_list: string[] }>("api/buckets");
+    const data = await this.request<BucketListResp>("api/buckets");
     return data?.bucket_list ?? [];
   }
 
   async listFiles(bucket: string, location: string): Promise<FileMeta[]> {
     const params = new URLSearchParams({ bucket, location });
-    const data = await this.request<{ file_list: FileMeta[] }>(
-      `api/files?${params}`,
-    );
+    const data = await this.request<FileListResp>(`api/files?${params}`);
     return data?.file_list ?? [];
   }
 
