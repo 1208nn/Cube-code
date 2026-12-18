@@ -4,14 +4,14 @@
   <img src="media/icon.png" alt="Cube OSS logo" width="160" />
 </p>
 
-[![Version](https://img.shields.io/github/package-json/v/1208nn/Cube-code.svg?style=flat-square)](package.json)
-[![GitHub Release](https://img.shields.io/github/v/release/1208nn/Cube-code?style=flat-square)](https://github.com/1208nn/Cube-code/releases/latest)
-[![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/Shy.cube-oss.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
-[![Open VSX Version](https://img.shields.io/open-vsx/v/Shy/cube-oss?style=flat-square)](https://open-vsx.org/extension/Shy/cube-oss)
+[![Cube-code Release](https://jxh.shhy.in/github/actions/workflow/status/1208nn/Cube-code/publish.yml?logo=github&fill=left)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
+[![Visual Studio Marketplace Version](https://jxh.shhy.in/visual-studio-marketplace/version-short/Shy.cube-oss.svg?fill=left)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
+[![Open VSX Version](https://jxh.shhy.in/open-vsx/v/Shy/cube-oss?fill=left)](https://open-vsx.org/extension/Shy/cube-oss)
+[![GitHub Release](https://jxh.shhy.in/github/v/release/1208nn/Cube-code?fill=left)](https://github.com/1208nn/Cube-code/releases/latest)
 
-[![Cube-code Release](https://img.shields.io/github/actions/workflow/status/1208nn/Cube-code/publish.yml?style=flat-square)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?style=flat-square)](https://www.typescriptlang.org)
-[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green.svg?style=flat-square)](LICENSE)
+[![Version](https://jxh.shhy.in/github/package-json/v/1208nn/Cube-code?logo=nodedotjs)](package.json)
+[![TypeScript](https://jxh.shhy.in/badge/TypeScript-6.0-3178C6?logo=typescript)](https://www.typescriptlang.org)
+[![License](https://jxh.shhy.in/badge/license-GPL--3.0--or--later-green)](LICENSE)
 
 在 Visual Studio Code 中管理 Cube OSS：以树形浏览 Bucket 和文件，上传、下载、重命名、删除，在代码里直接补全和预览 OSS 文件引用，还能把文件操作交给 AI 助手（如 Copilot Chat）完成。
 
