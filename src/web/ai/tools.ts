@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { FileMeta, StorageBackend } from "../api";
+import type { FileMeta, StorageBackend } from "../types";
 import { AuthError, ConfigError } from "../api";
 import type { BackendRegistry } from "../backends";
 import { formatBytes, parentLocation } from "../util";
@@ -61,8 +61,7 @@ const noBackendText = (name: string | undefined): string =>
 
 function formatMeta(meta: FileMeta): string {
   if (meta.type === "dir") return `${meta.name}/`;
-  const parts = [meta.name];
-  if (meta.size) parts.push(formatBytes(meta.size));
+  const parts = [meta.name, formatBytes(meta.size)];
   if (meta.last_modified) parts.push(meta.last_modified);
   if (meta.object_key) parts.push(meta.object_key);
   return parts.join("\t");

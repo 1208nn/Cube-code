@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import type { FileMeta, StorageBackend } from "../../api";
+import type { FileMeta, StorageBackend } from "../../types";
 import type { BackendRegistry } from "../../backends";
 import { CubeTreeProvider } from "../../tree";
 import { fakeBackend, file } from "./backendStub";

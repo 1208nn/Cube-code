@@ -1,4 +1,4 @@
-import type { FileMeta, StorageBackend } from "../../api";
+import type { FileMeta, StorageBackend } from "../../types";
 
 /** Fills a FileMeta with defaults so stubs only state what a test reads. */
 export const file = (name: string, over: Partial<FileMeta> = {}): FileMeta => ({

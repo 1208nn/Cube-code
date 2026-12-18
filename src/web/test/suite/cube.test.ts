@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import { CubeClient } from "../../api";
+import { CubeClient } from "../../cube";
 import { isAbortError } from "../../util";
 
 type ProgressCb = (e: {

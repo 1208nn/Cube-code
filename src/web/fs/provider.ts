@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { FileMeta, StorageBackend } from "../api";
+import type { FileMeta, StorageBackend } from "../types";
 import { ApiError } from "../api";
 import type { BackendRegistry } from "../backends";
 import { DirListCache, dirCacheKey, parentLocation } from "../util";

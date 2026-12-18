@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { StorageBackend } from "../api";
+import type { StorageBackend } from "../types";
 import { ConfigError } from "../api";
 import type { BackendRegistry } from "../backends";
 import { formatBytes, TtlMemo } from "../util";

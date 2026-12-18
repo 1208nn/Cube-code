@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { StorageBackend } from "./api";
+import type { StorageBackend } from "./types";
 import {
   abortSignal,
   escapeRegExp,

@@ -1,6 +1,6 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
-import type { FileMeta, StorageBackend } from "../../api";
+import type { FileMeta, StorageBackend } from "../../types";
 import { ApiError } from "../../api";
 import type { BackendRegistry } from "../../backends";
 import { CubeFileSystemProvider } from "../../fs/provider";

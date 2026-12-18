@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { AuthError } from "../api";
-import type { FileMeta } from "../api";
+import type { FileMeta } from "../types";
 import type { BackendRegistry } from "../backends";
 import {
   getDefaultBackend,
