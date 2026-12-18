@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
-import { isAbortError } from "./util";
-import type { FileMeta, StorageBackend } from "./types";
+import { isAbortError } from "../util";
+import type { FileMeta, StorageBackend } from "../types";
 import type {
   BucketListResp,
   CommonRespWrap,
@@ -9,9 +9,9 @@ import type {
   FileListResp,
   UploadForm,
   UploadResp,
-} from "./cube-types";
-import { ApiCode } from "./cube-types";
-import { ApiError, AuthError, ConfigError } from "./api";
+} from "../types/cube";
+import { ApiCode } from "../types/cube";
+import { ApiError, AuthError, ConfigError } from "./errors";
 
 const abortError = () => new DOMException("Aborted", "AbortError");
 

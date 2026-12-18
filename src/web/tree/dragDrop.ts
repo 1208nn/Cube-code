@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { BackendRegistry } from "../backends";
+import type { BackendRegistry } from "../backends/registry";
 import type { CubeFileSystemProvider } from "../fs/provider";
 import type { UploadItem } from "../upload";
 import { fileItems, uploadFiles } from "../upload";

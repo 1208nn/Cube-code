@@ -1,5 +1,5 @@
 import type * as vscode from "vscode";
-import type { BackendConfig, BucketRef, StorageBackend } from "./types";
+import type { BackendConfig, BucketRef, StorageBackend } from "../types";
 import { CubeClient } from "./cube";
 import {
   apiKeySecret,
@@ -9,7 +9,7 @@ import {
   getDefaultBackend,
   hasSettingValue,
   updateSetting,
-} from "./state";
+} from "../state";
 
 /** Hands out a client per backend; clients read url/key via closures. */
 export class BackendRegistry {

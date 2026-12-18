@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import type { StorageBackend } from "../types";
-import { ConfigError } from "../api";
-import type { BackendRegistry } from "../backends";
+import { ConfigError } from "../backends/errors";
+import type { BackendRegistry } from "../backends/registry";
 import { formatBytes, TtlMemo } from "../util";
 import type { CubeRef } from "./scanner";
 import { buildMatchers, decode, extractRefs } from "./scanner";

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { registerAiTools } from "./ai/tools";
-import { BackendRegistry } from "./backends";
+import { BackendRegistry } from "./backends/registry";
 import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { registerLanguageFeatures } from "./language";

@@ -1,4 +1,4 @@
-import type { FileMeta } from "./types";
+import type { FileMeta } from ".";
 
 export interface CommonRespWrap<T> {
   code: number;

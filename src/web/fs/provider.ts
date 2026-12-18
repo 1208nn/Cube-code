@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import type { FileMeta, StorageBackend } from "../types";
-import { ApiCode } from "../cube-types";
-import { ApiError } from "../api";
-import type { BackendRegistry } from "../backends";
+import { ApiCode } from "../types/cube";
+import { ApiError } from "../backends/errors";
+import type { BackendRegistry } from "../backends/registry";
 import { DirListCache, dirCacheKey, parentLocation } from "../util";
 
 // #region Helpers
