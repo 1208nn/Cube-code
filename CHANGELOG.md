@@ -1,5 +1,14 @@
 # Change Log
 
+## [0.6.3] - 2026-12-18
+
+### 最近更新
+
+- 多后端支持。
+- CDN 支持。
+- 设置项迁移。
+- Available on [Open VSX](https://open-vsx.org/extension/Shy/cube-oss) now. 🎉
+
 ## [0.6.2] - 2026-12-18
 
 ### 新增
