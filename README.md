@@ -4,7 +4,7 @@
   <img src="media/icon.png" alt="Cube OSS logo" width="160" />
 </p>
 
-[![Cube-code Release](https://jxh.shhy.in/github/actions/workflow/status/1208nn/Cube-code/publish.yml?logo=github&fill=left)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
+[![Cube-code Release](https://jxh.shhy.in/github/actions/workflow/status/1208nn/Cube-code/publish.yml?logo=github&fill=left&event=push)](https://github.com/1208nn/Cube-code/actions/workflows/publish.yml)
 [![Visual Studio Marketplace Version](https://jxh.shhy.in/visual-studio-marketplace/version-short/Shy.cube-oss?fill=left)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
 [![Open VSX Version](https://jxh.shhy.in/open-vsx/v/Shy/cube-oss?fill=left)](https://open-vsx.org/extension/Shy/cube-oss)
 [![GitHub Release](https://jxh.shhy.in/github/v/release/1208nn/Cube-code?fill=left)](https://github.com/1208nn/Cube-code/releases/latest)
