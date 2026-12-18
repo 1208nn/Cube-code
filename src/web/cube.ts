@@ -113,16 +113,18 @@ export class CubeClient implements StorageBackend {
         ),
       );
     }
-    const fail = (code: number) =>
-      new ApiError(vscode.l10n.t("Request failed (code {0})", code), code);
     let wrap: CommonRespWrap<T> | undefined;
     try {
       wrap = JSON.parse(await resp.text()) as CommonRespWrap<T>;
     } catch {}
-    if (!wrap) throw fail(resp.status);
+    if (!wrap)
+      throw new ApiError(
+        vscode.l10n.t("Request failed (code {0})", resp.status),
+        resp.status,
+      );
     if (wrap.code !== 200) {
       if (wrap.code === ApiCode.NoPermission) throw new AuthError();
-      throw wrap.msg ? new ApiError(wrap.msg, wrap.code) : fail(wrap.code);
+      throw new ApiError(wrap.msg, wrap.code);
     }
 
     return wrap.data;

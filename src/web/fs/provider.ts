@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { FileMeta, StorageBackend } from "../types";
+import { ApiCode } from "../cube-types";
 import { ApiError } from "../api";
 import type { BackendRegistry } from "../backends";
 import { DirListCache, dirCacheKey, parentLocation } from "../util";
@@ -228,16 +229,9 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       try {
         await upload(draft);
       } catch (e) {
-        if (!(e instanceof ApiError)) throw e;
-        // Only offer the destructive delete when the file actually exists;
-        // any other server error (5xx, rate limit) is reported as-is.
-        const metas = await backend.listFiles(bucket, location).catch(() => []);
-        const exists = metas.some(
-          (m) =>
-            m.object_key === objKey ||
-            (m.type !== "dir" && m.name === fileName),
-        );
-        if (!exists) throw e;
+        // The backend rejects an existing key with FileAlreadyExists.
+        if (!(e instanceof ApiError && e.code === ApiCode.FileAlreadyExists))
+          throw e;
         const overwriteLabel = vscode.l10n.t("Force Overwrite");
         const choice = await vscode.window.showInformationMessage(
           vscode.l10n.t(

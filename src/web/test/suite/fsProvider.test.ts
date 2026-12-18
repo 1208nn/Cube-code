@@ -2,6 +2,7 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import type { FileMeta, StorageBackend } from "../../types";
 import { ApiError } from "../../api";
+import { ApiCode } from "../../cube-types";
 import type { BackendRegistry } from "../../backends";
 import { CubeFileSystemProvider } from "../../fs/provider";
 import { fakeBackend, file } from "./backendStub";
@@ -107,14 +108,12 @@ suite("CubeFileSystemProvider save", () => {
   });
 
   test("force overwrite deletes then re-uploads", async () => {
-    // The overwrite prompt is only offered when the file really exists.
-    listFiles = async () => [file("exists.md")];
-
     const prompts = stubPrompts();
 
     let attempts = 0;
     upload = async () => {
-      if (++attempts === 1) throw new ApiError("文件已存在", 400);
+      if (++attempts === 1)
+        throw new ApiError("文件已存在", ApiCode.FileAlreadyExists);
     };
     const uri = vscode.Uri.parse("cube://b/bucket/exists.md");
 
@@ -136,30 +135,7 @@ suite("CubeFileSystemProvider save", () => {
       uploaded.push([...data]);
       throw new ApiError("Request failed (code 500)", 500);
     };
-    // Not in the listing, so no "already exists" conflict.
     const uri = vscode.Uri.parse("cube://b/bucket/missing.md");
-
-    try {
-      await provider.writeFile(uri, new Uint8Array([1]), options);
-      await tick(10);
-    } finally {
-      prompts.restore();
-    }
-
-    assert.strictEqual(prompts.prompted(), false);
-    assert.deepStrictEqual(deleted, []);
-  });
-
-  test("a same-named folder is not a file conflict", async () => {
-    const prompts = stubPrompts();
-
-    listFiles = async () => [
-      file("docs", { type: "dir", object_key: "docs/" }),
-    ];
-    upload = async () => {
-      throw new ApiError("Request failed (code 400)", 400);
-    };
-    const uri = vscode.Uri.parse("cube://b/bucket/docs");
 
     try {
       await provider.writeFile(uri, new Uint8Array([1]), options);
