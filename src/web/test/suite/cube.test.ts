@@ -23,7 +23,6 @@ const download = (
   limit?: number,
 ) => client().download("bucket", "a.bin", onProgress, signal, offset, limit);
 
-// Response whose body enqueues chunks via the given controller.
 const streamResponse = (
   body: (ctrl: ReadableStreamDefaultController<Uint8Array>) => void,
   length: number,
@@ -35,11 +34,13 @@ const streamResponse = (
 
 class FakeXhr {
   static nextStatus = 200;
+  // Cube-go always replies with the {code,msg,data} wrap.
+  static nextBody = '{"code":200,"msg":"","data":{}}';
   static progress: { loaded: number; total: number } | undefined;
   static autoLoad = true;
 
   status = FakeXhr.nextStatus;
-  responseText = "";
+  responseText = FakeXhr.nextBody;
   upload: { onprogress: ProgressCb | null; onloadend: (() => void) | null } = {
     onprogress: null,
     onloadend: null,
@@ -79,6 +80,7 @@ suite("CubeClient XHR upload", () => {
 
   setup(() => {
     FakeXhr.nextStatus = 200;
+    FakeXhr.nextBody = '{"code":200,"msg":"","data":{}}';
     FakeXhr.progress = undefined;
     FakeXhr.autoLoad = true;
     globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest;
@@ -86,11 +88,6 @@ suite("CubeClient XHR upload", () => {
 
   teardown(() => {
     globalThis.XMLHttpRequest = originalXhr;
-  });
-
-  test("204 response settles instead of hanging", async () => {
-    FakeXhr.nextStatus = 204;
-    await upload();
   });
 
   test("forwards upload progress to the callback", async () => {
@@ -119,8 +116,9 @@ suite("CubeClient XHR upload", () => {
     await assert.rejects(promise, isAbortError);
   });
 
-  test("non-2xx response rejects", async () => {
+  test("empty body rejects instead of faking success", async () => {
     FakeXhr.nextStatus = 500;
+    FakeXhr.nextBody = "";
     await assert.rejects(upload());
   });
 });

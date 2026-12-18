@@ -266,7 +266,7 @@ export function registerProviders(
         }
         // Angle brackets: a key with ")" would otherwise end the link early.
         if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
-        if (stat?.size !== undefined)
+        if (stat)
           md.appendMarkdown(
             `${vscode.l10n.t("Size: {0}", formatBytes(stat.size))}\n\n`,
           );

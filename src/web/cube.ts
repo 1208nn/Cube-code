@@ -92,7 +92,7 @@ export class CubeClient implements StorageBackend {
     init?: RequestInit,
     onUploadProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
-  ): Promise<T | undefined> {
+  ): Promise<T> {
     const key = await this.getKey();
     if (!key) throw new AuthError();
 
@@ -113,39 +113,30 @@ export class CubeClient implements StorageBackend {
         ),
       );
     }
-    if (resp.status === 401 || resp.status === 403) throw new AuthError();
     const fail = (code: number) =>
       new ApiError(vscode.l10n.t("Request failed (code {0})", code), code);
-    const text = await resp.text();
     let wrap: CommonRespWrap<T> | undefined;
-    if (text)
-      try {
-        wrap = JSON.parse(text) as CommonRespWrap<T>;
-      } catch {
-        throw fail(resp.status);
-      }
-
-    // Any JSON that isn't the server's wrap is not success — HTTP 200 from a
-    // proxy/gateway error page would otherwise read as a fake upload.
-    if (wrap && wrap.code !== 200) {
+    try {
+      wrap = JSON.parse(await resp.text()) as CommonRespWrap<T>;
+    } catch {}
+    if (!wrap) throw fail(resp.status);
+    if (wrap.code !== 200) {
       if (wrap.code === ApiCode.NoPermission) throw new AuthError();
       throw wrap.msg ? new ApiError(wrap.msg, wrap.code) : fail(wrap.code);
     }
 
-    if (!resp.ok) throw fail(resp.status);
-
-    return wrap?.data;
+    return wrap.data;
   }
 
   async listBuckets(): Promise<string[]> {
     const data = await this.request<BucketListResp>("api/buckets");
-    return data?.bucket_list ?? [];
+    return data.bucket_list;
   }
 
   async listFiles(bucket: string, location: string): Promise<FileMeta[]> {
     const params = new URLSearchParams({ bucket, location });
     const data = await this.request<FileListResp>(`api/files?${params}`);
-    return data?.file_list ?? [];
+    return data.file_list;
   }
 
   async upload(
