@@ -5,6 +5,7 @@
 </p>
 
 [![Version](https://img.shields.io/github/package-json/v/1208nn/Cube-code.svg?style=flat-square)](package.json)
+[![GitHub Release](https://img.shields.io/github/v/release/1208nn/Cube-code?style=flat-square)](https://github.com/1208nn/Cube-code/releases/latest)
 [![Visual Studio Marketplace Version](https://vsmarketplacebadges.dev/version/Shy.cube-oss.svg?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=Shy.cube-oss)
 [![Open VSX Version](https://img.shields.io/open-vsx/v/Shy/cube-oss?style=flat-square)](https://open-vsx.org/extension/Shy/cube-oss)
 
