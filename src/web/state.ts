@@ -32,7 +32,7 @@ export const getBackends = (): BackendConfig[] => {
         Boolean(e[0].trim()) && typeof e[1] === "string",
     )
     .map(([name, url]) => {
-      const cdn = cdnMap[name];
+      const cdn = cdnMap[url];
       return {
         id: backendIdFromUrl(url),
         name,
@@ -137,6 +137,29 @@ export async function migrateSettingScope(
   }
 }
 
+// Re-key legacy name-keyed CDN entries by URL; idempotent.
+export async function migrateCdnKeys(
+  cfg: vscode.WorkspaceConfiguration,
+  target: vscode.ConfigurationTarget,
+  scope: SettingScope,
+): Promise<void> {
+  const entries = cfg.inspect<unknown>("backend.entries")?.[scope];
+  const cdn = cfg.inspect<unknown>("backend.cdn")?.[scope];
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) return;
+  if (!cdn || typeof cdn !== "object" || Array.isArray(cdn)) return;
+  const next: Record<string, unknown> = { ...cdn };
+  let changed = false;
+  for (const [name, url] of Object.entries(entries)) {
+    if (typeof url !== "string" || name === url) continue;
+    const value = next[name];
+    if (typeof value !== "string") continue;
+    delete next[name];
+    if (next[url] === undefined) next[url] = value;
+    changed = true;
+  }
+  if (changed) await cfg.update("backend.cdn", next, target);
+}
+
 export async function migrateRenamedSettings(): Promise<void> {
   const root = vscode.workspace.getConfiguration("cube-oss");
   type Scope = [
@@ -154,9 +177,11 @@ export async function migrateRenamedSettings(): Promise<void> {
       "workspaceFolderValue",
     ]),
   ];
-  for (const [cfg, target, scope] of scopes)
+  for (const [cfg, target, scope] of scopes) {
     for (const [legacy, current] of RENAMED_KEYS)
       await migrateSettingScope(cfg, legacy, current, target, scope);
+    await migrateCdnKeys(cfg, target, scope);
+  }
 }
 
 /** One-time migration: v0.5.2's `api.url` + plain `cube.apiKey` secret → first backend entry. No-op once backends exist. */

@@ -4,7 +4,7 @@
   "config.api.url": "Cube OSS backend URL.",
   "config.api.url.deprecated": "Backends are configured in cube-oss.backend.entries now.",
   "config.backend.entries": "The Cube OSS backends you connect to, each with a name and an API URL. Manage them with the [Add Backend](command:cube.addBackend) command. If you edit a URL here, you'll need to enter that backend's API key again.",
-  "config.backend.cdn": "CDN URL per backend (keyed by backend name), used for public file URLs when the files are served through a CDN whose domain differs from the API URL. Best set with the [Set CDN URL](command:cube.setCdnUrl) command.",
+  "config.backend.cdn": "CDN URL per backend (keyed by backend URL), used for public file URLs when the files are served through a CDN whose domain differs from the API URL. Best set with the [Set CDN URL](command:cube.setCdnUrl) command.",
   "config.default.backend": "The backend that hosts the default bucket. Leave empty to use the first one.",
   "config.default.bucket": "Default bucket for this workspace. When set, the view shows only this bucket, and uploads that don't target a location in the view go here. Best set with the [Set as Workspace Default Bucket](command:cube.setDefaultBucket) command.",
   "config.download.directory": "Default download directory.",

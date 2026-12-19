@@ -2,6 +2,7 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import {
   backendIdFromUrl,
+  migrateCdnKeys,
   migrateLegacyBackend,
   migrateRenamedSettings,
   migrateSettingScope,
@@ -57,6 +58,23 @@ suite("migrateSettingScope", () => {
 
   test("does nothing when the legacy key is unset", async () => {
     assert.deepStrictEqual(await migrate({}), []);
+  });
+});
+
+suite("migrateCdnKeys", () => {
+  test("re-keys name-keyed CDN entries by URL; idempotent", async () => {
+    const values = {
+      "backend.entries": { app: "https://a.example.com" },
+      "backend.cdn": { app: "https://cdn.example.com" },
+    };
+    const { cfg, updates } = fakeConfig(values);
+    await migrateCdnKeys(cfg, vscode.ConfigurationTarget.Global, "globalValue");
+    assert.deepStrictEqual(updates, [
+      ["backend.cdn", { "https://a.example.com": "https://cdn.example.com" }],
+    ]);
+    updates.length = 0;
+    await migrateCdnKeys(cfg, vscode.ConfigurationTarget.Global, "globalValue");
+    assert.deepStrictEqual(updates, []);
   });
 });
 

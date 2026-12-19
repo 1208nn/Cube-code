@@ -125,7 +125,7 @@ export class BackendRegistry {
     );
     const cdn = Object.fromEntries(
       // Already trimmed by getBackends/setCdnUrl.
-      backends.filter((b) => b.cdn).map((b) => [b.name, b.cdn!]),
+      backends.filter((b) => b.cdn).map((b) => [b.url, b.cdn!]),
     );
     // Don't seed an empty map for users who never touch the CDN.
     if (Object.keys(cdn).length || hasSettingValue("backend.cdn"))
