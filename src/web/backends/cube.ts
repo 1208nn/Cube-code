@@ -190,12 +190,10 @@ export class CubeClient implements StorageBackend {
     return objectKey.split("/").map(encodeURIComponent).join("/");
   }
 
-  /** Public (unauthenticated) file URL. */
   fileUrl(bucket: string, objectKey: string): string {
     return `${this.publicBase()}files/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
 
-  /** Public (unauthenticated) image thumbnail URL. */
   thumbnailUrl(bucket: string, objectKey: string): string {
     return `${this.publicBase()}thumbnails/${encodeURIComponent(bucket)}/${this.encodedPath(objectKey)}`;
   }
