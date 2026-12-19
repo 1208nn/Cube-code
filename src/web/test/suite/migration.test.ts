@@ -1,12 +1,12 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
 import {
-  backendIdFromUrl,
   migrateCdnKeys,
   migrateLegacyBackend,
   migrateRenamedSettings,
   migrateSettingScope,
-} from "../../state";
+} from "../../migration";
+import { backendIdFromUrl } from "../../state";
 
 const cfg = vscode.workspace.getConfiguration("cube-oss");
 const globalVal = (key: string): unknown =>

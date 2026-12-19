@@ -4,11 +4,8 @@ import { BackendRegistry } from "./backends/registry";
 import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { registerLanguageFeatures } from "./language";
-import {
-  migrateLegacyBackend,
-  migrateRenamedSettings,
-  syncToggleContextKeys,
-} from "./state";
+import { migrateLegacyBackend, migrateRenamedSettings } from "./migration";
+import { syncToggleContextKeys } from "./state";
 import { CubeDragDropController, CubeTreeProvider } from "./tree";
 
 export async function activate(
