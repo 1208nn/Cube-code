@@ -15,6 +15,8 @@
 
 在 Visual Studio Code 中管理 Cube OSS：树形浏览 Bucket 与文件，上传、下载、重命名、删除，在代码里补全和预览 OSS 文件引用，也可交给 AI 助手完成。
 
+**纯 Web 扩展**——桌面版 VS Code、vscode.dev 与 GitHub Codespaces 均可使用。
+
 ## 功能
 
 - **资源管理器**：树形浏览 Bucket、文件夹、文件，支持刷新。
@@ -54,10 +56,9 @@
 
 ```bash
 pn i
-pn compile-web      # 类型检查 + lint + esbuild 打包
-pn watch-web        # 开发模式监听
-pn test             # 浏览器端测试（Chromium）
-pn package-web      # 生产打包
+pn lint             # 代码检查
+pn format           # 代码格式化
+pn test             # 测试
 ```
 
 ## 许可证
