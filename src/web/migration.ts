@@ -118,3 +118,18 @@ export async function migrateLegacyBackend(
     // Restricted scope: the deprecated value simply stops taking effect.
   }
 }
+
+/** Entry point called on activation: runs all migrations in order. */
+export async function runMigrations(
+  secrets: Pick<vscode.SecretStorage, "get" | "store" | "delete">,
+): Promise<void> {
+  await migrateRenamedSettings();
+  try {
+    await migrateLegacyBackend(
+      vscode.workspace.getConfiguration("cube-oss"),
+      secrets,
+    );
+  } catch {
+    // Retry on next activation; migration is idempotent.
+  }
+}

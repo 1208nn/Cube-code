@@ -4,22 +4,14 @@ import { BackendRegistry } from "./backends/registry";
 import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { registerLanguageFeatures } from "./language";
-import { migrateLegacyBackend, migrateRenamedSettings } from "./migration";
+import { runMigrations } from "./migration";
 import { syncToggleContextKeys } from "./state";
 import { CubeDragDropController, CubeTreeProvider } from "./tree";
 
 export async function activate(
   context: vscode.ExtensionContext,
 ): Promise<void> {
-  await migrateRenamedSettings();
-  try {
-    await migrateLegacyBackend(
-      vscode.workspace.getConfiguration("cube-oss"),
-      context.secrets,
-    );
-  } catch {
-    // Retry on next activation; migration is idempotent.
-  }
+  await runMigrations(context.secrets);
 
   const registry = new BackendRegistry(context.secrets);
   const syncContext = async () => {
