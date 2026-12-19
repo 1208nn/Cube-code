@@ -44,11 +44,12 @@ export function registerLanguageFeatures(
 
   function validateNow(document: vscode.TextDocument): void {
     if (document.uri.scheme !== "file") return;
-    if (document.getText().length > MAX_DOCUMENT_CHARS) {
+    const text = document.getText();
+    if (text.length > MAX_DOCUMENT_CHARS) {
       collection.delete(document.uri);
       return;
     }
-    void validateDocument(deps, collection, document);
+    void validateDocument(deps, collection, document, text);
   }
 
   function revalidateAll(): void {

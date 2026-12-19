@@ -3,7 +3,7 @@ import type { StorageBackend } from "../types";
 import { ConfigError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
 import { formatBytes, TtlMemo } from "../util";
-import type { CubeRef } from "./scanner";
+import type { CubeRef, RefMatcher } from "./scanner";
 import { buildMatchers, decode, extractRefs } from "./scanner";
 
 export interface LanguageDeps {
@@ -27,12 +27,19 @@ export const cubeUri = (
   });
 
 // #region Ref scanning
+let cachedKey = "";
+let cachedMatchers: RefMatcher[] = [];
+
 function getMatchers(deps: LanguageDeps) {
   const config = vscode.workspace.getConfiguration("cube-oss");
-  return buildMatchers(
-    deps.registry.list().map((b) => ({ id: b.id, url: b.url, cdn: b.cdn })),
-    config.get("references.patterns", []),
-  );
+  const backends = deps.registry.list();
+  const patterns = config.get<string[]>("references.patterns", []);
+  const key = JSON.stringify([backends, patterns]);
+  if (key !== cachedKey) {
+    cachedKey = key;
+    cachedMatchers = buildMatchers(backends, patterns);
+  }
+  return cachedMatchers;
 }
 
 function refAt(
@@ -115,7 +122,7 @@ export function invalidateStatCache(): void {
 }
 
 function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
-  const cacheKey = `${ref.backendId ?? ""}|${ref.bucket}|${ref.key}`;
+  const cacheKey = JSON.stringify([ref.backendId ?? "", ref.bucket, ref.key]);
   return statMemo.get(cacheKey, () => statRef(deps, ref));
 }
 
@@ -210,8 +217,9 @@ export function registerProviders(
     // DocumentLinkProvider replaces overlapping built-in links (LinksList._union).
     vscode.languages.registerDocumentLinkProvider(selector, {
       async provideDocumentLinks(document) {
-        if (document.getText().length > MAX_DOCUMENT_CHARS) return undefined;
-        const refs = extractRefs(document.getText(), getMatchers(deps));
+        const text = document.getText();
+        if (text.length > MAX_DOCUMENT_CHARS) return undefined;
+        const refs = extractRefs(text, getMatchers(deps));
         const links = await Promise.all(
           refs.map(async (ref) => {
             const uri = await refUri(deps, ref);
@@ -298,10 +306,11 @@ export async function validateDocument(
   deps: LanguageDeps,
   collection: vscode.DiagnosticCollection,
   document: vscode.TextDocument,
+  text = document.getText(),
 ): Promise<void> {
   const { version } = document;
   const results = await Promise.all(
-    extractRefs(document.getText(), getMatchers(deps)).map(async (ref) => {
+    extractRefs(text, getMatchers(deps)).map(async (ref) => {
       try {
         await statRefCached(deps, ref);
         return undefined;

@@ -434,7 +434,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 function commonDir(paths: readonly string[]): string {
   const dirs = (p: string) => p.split("/").slice(0, -1);
   let common = dirs(paths[0]);
-  for (const p of paths) {
+  for (const p of paths.slice(1)) {
     const d = dirs(p);
     let i = 0;
     while (i < common.length && common[i] === d[i]) i++;
