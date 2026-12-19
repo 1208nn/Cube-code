@@ -765,15 +765,11 @@
       "prettier-plugin-packagejson"
     ]
   },
-  "overrides": {
-    "diff": "^8.0.4",
-    "serialize-javascript": "^7.0.6"
-  },
   "devDependencies": {
     "@esbuild-plugins/node-globals-polyfill": "^0.2.3",
     "@types/assert": "^1.5.11",
     "@types/mocha": "^10.0.10",
-    "@types/vscode": "^1.150.0",
+    "@types/vscode": "1.95.0",
     "@vscode/test-web": "^0.0.81",
     "assert": "^2.1.0",
     "esbuild": "^0.28.2",
@@ -789,7 +785,7 @@
     "typescript-eslint": "^8.76.0"
   },
   "engines": {
-    "vscode": "^1.150.0"
+    "vscode": "^1.95.0"
   },
   "icon": "media/icon.png",
   "capabilities": {
