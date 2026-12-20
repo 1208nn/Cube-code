@@ -402,10 +402,9 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 
 // Longest common directory prefix, segment-boundary aware; "" = bucket root.
 function commonDir(paths: readonly string[]): string {
-  const dirs = (p: string) => p.split("/").slice(0, -1);
-  const common = dirs(paths[0]).filter((seg, i) =>
-    paths.every((p) => dirs(p)[i] === seg),
-  );
+  // Split each path once; re-splitting per segment made this O(segments·paths).
+  const segs = paths.map((p) => p.split("/").slice(0, -1));
+  const common = segs[0].filter((seg, i) => segs.every((d) => d[i] === seg));
   return common.length ? `${common.join("/")}/` : "";
 }
 
