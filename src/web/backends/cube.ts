@@ -12,6 +12,7 @@ import type {
 import { ApiCode } from "../types/cube";
 import { ApiError, AuthError, ConfigError } from "./errors";
 import { networkFetch, readBody, requestXhr } from "./http";
+const { t } = vscode.l10n;
 
 const toForm = (body: object): FormData => {
   const form = new FormData();
@@ -66,7 +67,7 @@ export class CubeClient implements StorageBackend {
     } catch {}
     if (!wrap)
       throw new ApiError(
-        vscode.l10n.t("Request failed (code {0})", resp.status),
+        t("Request failed (code {0})", resp.status),
         resp.status,
       );
     if (wrap.code !== 200) {
@@ -147,7 +148,7 @@ export class CubeClient implements StorageBackend {
     const resp = await networkFetch(url, { signal }, true);
     if (!resp.ok)
       throw new ApiError(
-        vscode.l10n.t("Download failed (HTTP {0})", resp.status),
+        t("Download failed (HTTP {0})", resp.status),
         resp.status,
       );
     return readBody(resp, onProgress, fallbackTotal, limitBytes);

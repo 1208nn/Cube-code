@@ -11,6 +11,8 @@ import { DirListCache, dirCacheKey, formatBytes } from "../util";
 import type { CubeNode } from "./types";
 import { nodeKey, nodeUri } from "./types";
 
+const { t } = vscode.l10n;
+
 const TREE_SPEC = {
   backend: ["server", "backend"],
   bucket: ["database", "bucket"],
@@ -146,7 +148,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     tooltip.appendText(node.meta.name);
     if (node.meta.last_modified)
       tooltip.appendMarkdown(
-        `\n\n${vscode.l10n.t("Modified: {0}", node.meta.last_modified)}`,
+        `\n\n${t("Modified: {0}", node.meta.last_modified)}`,
       );
     const backend = this.registry.get(node.backendId);
     if (isImage && backend && !/\.svg$/i.test(node.meta.name))
@@ -162,7 +164,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
 
     item.command = {
       command: "cube.openFile",
-      title: vscode.l10n.t("Open File"),
+      title: t("Open File"),
       arguments: [node],
     };
     return item;

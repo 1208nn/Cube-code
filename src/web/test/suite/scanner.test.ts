@@ -1,4 +1,4 @@
-import * as assert from "assert";
+import { eq } from "./backendStub";
 import {
   buildDefaultPattern,
   buildMatchers,
@@ -11,9 +11,9 @@ suite("Cube reference scanner", () => {
       "![x](https://oss.example.com/files/photos/a%20b/img.png)",
       [buildDefaultPattern("https://oss.example.com/")],
     );
-    assert.strictEqual(refs.length, 1);
-    assert.strictEqual(refs[0].bucket, "photos");
-    assert.strictEqual(refs[0].key, "a b/img.png");
+    eq(refs.length, 1);
+    eq(refs[0].bucket, "photos");
+    eq(refs[0].key, "a b/img.png");
   });
 
   test("default pattern stops the key at a query string", () => {
@@ -21,8 +21,8 @@ suite("Cube reference scanner", () => {
       "![x](https://oss.example.com/files/photos/a.png?v=1)",
       [buildDefaultPattern("https://oss.example.com/")],
     );
-    assert.strictEqual(refs.length, 1);
-    assert.strictEqual(refs[0].key, "a.png");
+    eq(refs.length, 1);
+    eq(refs[0].key, "a.png");
   });
 
   test("custom pattern with named groups is supported", () => {
@@ -31,8 +31,8 @@ suite("Cube reference scanner", () => {
       ["myimg://(?<bucket>\\w+)/(?<key>.+?)"],
     );
     const refs = extractRefs("see myimg://photos/a.png here", matchers);
-    assert.strictEqual(refs.length, 1);
-    assert.strictEqual(refs[0].bucket, "photos");
+    eq(refs.length, 1);
+    eq(refs[0].bucket, "photos");
   });
 
   test("invalid custom patterns are skipped silently", () => {
@@ -40,7 +40,7 @@ suite("Cube reference scanner", () => {
       [{ id: "b1", url: "https://oss.example.com" }],
       ["(["],
     );
-    assert.strictEqual(matchers.length, 1);
+    eq(matchers.length, 1);
   });
 
   test("matchers carry their backend id; custom patterns have none", () => {
@@ -51,17 +51,17 @@ suite("Cube reference scanner", () => {
       ],
       ["myimg://(?<bucket>\\w+)/(?<key>.+?)"],
     );
-    assert.strictEqual(matchers.length, 3);
-    assert.strictEqual(matchers[0].backendId, "a");
-    assert.strictEqual(matchers[1].backendId, "b");
-    assert.strictEqual(matchers[2].backendId, undefined);
+    eq(matchers.length, 3);
+    eq(matchers[0].backendId, "a");
+    eq(matchers[1].backendId, "b");
+    eq(matchers[2].backendId, undefined);
     const refs = extractRefs(
       "https://a.example.com/files/photos/x.png and myimg://p/k.png",
       matchers,
     );
-    assert.strictEqual(refs.length, 2);
-    assert.strictEqual(refs[0].backendId, "a");
-    assert.strictEqual(refs[1].backendId, undefined);
+    eq(refs.length, 2);
+    eq(refs[0].backendId, "a");
+    eq(refs[1].backendId, undefined);
   });
 
   test("the more specific URL wins on overlap", () => {
@@ -72,13 +72,13 @@ suite("Cube reference scanner", () => {
       ],
       [],
     );
-    assert.strictEqual(matchers[0].backendId, "long");
+    eq(matchers[0].backendId, "long");
     const refs = extractRefs(
       "https://oss.example.com/files/files/photos/x.png",
       matchers,
     );
-    assert.strictEqual(refs[0].backendId, "long");
-    assert.strictEqual(refs[0].bucket, "photos");
+    eq(refs[0].backendId, "long");
+    eq(refs[0].bucket, "photos");
   });
 
   test("cdn origin matches with its owning backend id", () => {
@@ -93,14 +93,14 @@ suite("Cube reference scanner", () => {
       ],
       [],
     );
-    assert.strictEqual(matchers.length, 3);
+    eq(matchers.length, 3);
     const refs = extractRefs(
       "https://cdn.example.com/files/photos/x.png",
       matchers,
     );
-    assert.strictEqual(refs.length, 1);
-    assert.strictEqual(refs[0].backendId, "cdn");
-    assert.strictEqual(refs[0].bucket, "photos");
+    eq(refs.length, 1);
+    eq(refs[0].backendId, "cdn");
+    eq(refs[0].bucket, "photos");
   });
 
   test("extractRefs respects max", () => {
@@ -110,7 +110,7 @@ suite("Cube reference scanner", () => {
       "https://oss.example.com/files/b/2.png",
       "https://oss.example.com/files/c/3.png",
     ].join(" ");
-    assert.strictEqual(extractRefs(text, [matcher], 2).length, 2);
-    assert.strictEqual(extractRefs(text, [matcher]).length, 3);
+    eq(extractRefs(text, [matcher], 2).length, 2);
+    eq(extractRefs(text, [matcher]).length, 3);
   });
 });

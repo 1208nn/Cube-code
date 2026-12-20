@@ -1,4 +1,5 @@
 import * as assert from "assert";
+import { deq, eq } from "./backendStub";
 import type * as vscode from "vscode";
 import {
   abortSignal,
@@ -19,7 +20,7 @@ suite("progressReporter", () => {
     report(0.25);
     report(0.6);
     report(1);
-    assert.deepStrictEqual(increments, [10, 15, 0, 35, 40]);
+    deq(increments, [10, 15, 0, 35, 40]);
   });
 
   test("keeps the last message when not provided", () => {
@@ -29,18 +30,18 @@ suite("progressReporter", () => {
     });
     report(0.5, "half");
     report(1);
-    assert.deepStrictEqual(messages, ["half", "half"]);
+    deq(messages, ["half", "half"]);
   });
 });
 
 suite("formatBytes", () => {
   test("uses B/KB/MB/GB with one decimal", () => {
-    assert.strictEqual(formatBytes(512), "512 B");
-    assert.strictEqual(formatBytes(2048), "2.0 KB");
-    assert.strictEqual(formatBytes(5 * 1024 * 1024), "5.0 MB");
-    assert.strictEqual(formatBytes(1024 ** 3), "1.0 GB");
+    eq(formatBytes(512), "512 B");
+    eq(formatBytes(2048), "2.0 KB");
+    eq(formatBytes(5 * 1024 * 1024), "5.0 MB");
+    eq(formatBytes(1024 ** 3), "1.0 GB");
     // Rounds up into the next unit instead of showing "1024.0 KB".
-    assert.strictEqual(formatBytes(1024 * 1024 - 1), "1.0 MB");
+    eq(formatBytes(1024 * 1024 - 1), "1.0 MB");
   });
 });
 
@@ -59,10 +60,10 @@ suite("abortSignal", () => {
       },
     } as unknown as vscode.CancellationToken;
     const signal = abortSignal(token);
-    assert.strictEqual(signal.aborted, false);
+    eq(signal.aborted, false);
     for (const cb of listeners) cb();
-    assert.strictEqual(signal.aborted, true);
-    assert.strictEqual(disposed, true);
+    eq(signal.aborted, true);
+    eq(disposed, true);
   });
 });
 
@@ -71,7 +72,7 @@ suite("withTransfer", () => {
     const done = await withTransfer("test", async () => {
       throw new DOMException("Aborted", "AbortError");
     });
-    assert.strictEqual(done, false);
+    eq(done, false);
   });
 });
 
@@ -87,12 +88,12 @@ suite("withFileProgress", () => {
         return s !== "b";
       },
     );
-    assert.strictEqual(done, false);
-    assert.deepStrictEqual(
+    eq(done, false);
+    deq(
       reports.map((r) => r.increment),
       [undefined, 17, 16, undefined, 17],
     );
-    assert.strictEqual(reports[1].message, "a 5 B / 10 B");
+    eq(reports[1].message, "a 5 B / 10 B");
   });
 
   test("caps byte progress within the current file's share", async () => {
@@ -120,8 +121,8 @@ suite("withFileProgress", () => {
         return true;
       },
     );
-    assert.strictEqual(done, true);
-    assert.strictEqual(reports[1].message, "a 2.0 KB");
+    eq(done, true);
+    eq(reports[1].message, "a 2.0 KB");
   });
 
   test("throttles byte messages to percentage changes when total is known", async () => {
@@ -139,7 +140,7 @@ suite("withFileProgress", () => {
     const byteMessages = reports.filter((r) => r.message?.includes("/"));
     assert.ok(byteMessages.length <= 3);
     // The final report shows the real byte count, not a throttled one.
-    assert.strictEqual(
+    eq(
       reports[reports.length - 1].message,
       `a ${formatBytes(100)} / ${formatBytes(10000)}`,
     );

@@ -150,39 +150,33 @@ export class BackendRegistry {
   }
 
   private client(id: string): StorageBackend {
-    const backend = this.list().find((b) => b.id === id);
-    if (backend?.type === "s3")
-      return new S3Client(
-        () => this.list().find((b) => b.id === id),
-        async () => this.readS3Credentials(id),
-        id,
-      );
-    return new CubeClient(
-      () => this.list().find((b) => b.id === id),
-      async () => this.secrets.get(apiKeySecret(id)),
-      id,
-    );
+    const find = () => this.list().find((b) => b.id === id);
+    return find()?.type === "s3"
+      ? new S3Client(find, async () => this.readS3Credentials(id), id)
+      : new CubeClient(
+          find,
+          async () => this.secrets.get(apiKeySecret(id)),
+          id,
+        );
   }
 
   private async write(backends: BackendConfig[]): Promise<void> {
-    await updateSetting(
-      "backend.entries",
-      Object.fromEntries(backends.map((b) => [b.name, b.url])),
-    );
-    const cdn = Object.fromEntries(
-      // Already trimmed by getBackends/setCdnUrl.
-      backends.filter((b) => b.cdn).map((b) => [b.url, b.cdn!]),
-    );
-    // Don't seed an empty map for users who never touch the CDN.
-    if (Object.keys(cdn).length || hasSettingValue("backend.cdn"))
-      await updateSetting("backend.cdn", cdn);
-    const types = Object.fromEntries(backends.map((b) => [b.url, b.type]));
-    if (Object.keys(types).length || hasSettingValue("backend.types"))
-      await updateSetting("backend.types", types);
-    const regions = Object.fromEntries(
-      backends.filter((b) => b.region).map((b) => [b.url, b.region!]),
-    );
-    if (Object.keys(regions).length || hasSettingValue("backend.regions"))
-      await updateSetting("backend.regions", regions);
+    const entries = Object.fromEntries(backends.map((b) => [b.name, b.url]));
+    await updateSetting("backend.entries", entries);
+    // Only persist a map when non-empty or the user has set that key before.
+    for (const [key, val] of [
+      ["backend.cdn", (b: BackendConfig) => b.cdn],
+      ["backend.types", (b: BackendConfig) => b.type],
+      ["backend.regions", (b: BackendConfig) => b.region],
+    ] as const) {
+      const map = Object.fromEntries(
+        backends.flatMap((b) => {
+          const v = val(b);
+          return v ? [[b.url, v]] : [];
+        }),
+      );
+      if (Object.keys(map).length || hasSettingValue(key))
+        await updateSetting(key, map);
+    }
   }
 }

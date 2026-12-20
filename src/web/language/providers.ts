@@ -6,6 +6,8 @@ import { formatBytes, TtlMemo } from "../util";
 import type { CubeRef, RefMatcher } from "./scanner";
 import { buildMatchers, decode, extractRefs } from "./scanner";
 
+const { t } = vscode.l10n;
+
 export interface LanguageDeps {
   registry: BackendRegistry;
   secrets: vscode.SecretStorage;
@@ -128,9 +130,7 @@ async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
 const STAT_TTL = 30_000;
 const statMemo = new TtlMemo<StatResult>(STAT_TTL);
 
-export function invalidateStatCache(): void {
-  statMemo.clear();
-}
+export const invalidateStatCache = () => statMemo.clear();
 
 function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   const cacheKey = JSON.stringify([ref.backendId ?? "", ref.bucket, ref.key]);
@@ -143,12 +143,9 @@ async function refUri(
   ref: CubeRef,
 ): Promise<vscode.Uri | undefined> {
   if (ref.backendId) return cubeUri(ref.backendId, ref.bucket, ref.key);
-  try {
-    const { backend } = await statRefCached(deps, ref);
-    return cubeUri(backend.id, ref.bucket, ref.key);
-  } catch {
-    return undefined;
-  }
+  return statRefCached(deps, ref)
+    .then(({ backend }) => cubeUri(backend.id, ref.bucket, ref.key))
+    .catch(() => undefined);
 }
 
 // #region Providers
@@ -287,16 +284,11 @@ export function registerProviders(
         // Angle brackets: a key with ")" would otherwise end the link early.
         if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
         if (stat)
-          md.appendMarkdown(
-            `${vscode.l10n.t("Size: {0}", formatBytes(stat.size))}\n\n`,
-          );
+          md.appendMarkdown(`${t("Size: {0}", formatBytes(stat.size))}\n\n`);
 
         if (stat?.mtime)
           md.appendMarkdown(
-            vscode.l10n.t(
-              "Modified: {0}",
-              new Date(stat.mtime).toLocaleString(),
-            ),
+            t("Modified: {0}", new Date(stat.mtime).toLocaleString()),
           );
 
         return { contents: [md] };
@@ -334,7 +326,7 @@ export async function validateDocument(
             document.positionAt(ref.index),
             document.positionAt(ref.index + ref.length),
           ),
-          vscode.l10n.t(
+          t(
             "Cube reference points to a missing file: {0}/{1}",
             ref.bucket,
             ref.key,

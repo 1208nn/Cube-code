@@ -4,6 +4,8 @@ import type { CubeNode } from "../tree";
 import { fileItems, uploadFiles } from "../upload";
 import { type CommandContext, type Dest } from "./shared";
 
+const { t } = vscode.l10n;
+
 export function registerUploadCommands(
   ctx: CommandContext,
 ): vscode.Disposable[] {
@@ -27,7 +29,7 @@ export function registerUploadCommands(
     if (!backend) return undefined;
     const bucket = await vscode.window.showQuickPick(
       await backendFor(backend.id).listBuckets(),
-      { title: vscode.l10n.t("Cube: Select a bucket") },
+      { title: t("Cube: Select a bucket") },
     );
     if (!bucket) return undefined;
     return { backendId: backend.id, bucket, location: "" };
@@ -51,7 +53,7 @@ export function registerUploadCommands(
   const pickLocalFiles = (title: string) =>
     vscode.window.showOpenDialog({
       canSelectMany: true,
-      openLabel: vscode.l10n.t("Upload"),
+      openLabel: t("Upload"),
       title,
     });
 
@@ -61,10 +63,7 @@ export function registerUploadCommands(
       if (!resolved) return;
       const { backendId, bucket, location } = resolved;
       const uris = await pickLocalFiles(
-        vscode.l10n.t(
-          "Upload to {0}",
-          `${bucket}${location ? `/${location}` : ""}`,
-        ),
+        t("Upload to {0}", `${bucket}${location ? `/${location}` : ""}`),
       );
       if (!uris?.length) return;
       await uploadFilesLocal(backendId, bucket, location, uris);
@@ -76,15 +75,14 @@ export function registerUploadCommands(
       if (!resolved) return;
       const { backendId, bucket, location: base } = resolved;
       const name = await vscode.window.showInputBox({
-        title: vscode.l10n.t("Cube: New Folder"),
-        prompt: vscode.l10n.t(
+        title: t("Cube: New Folder"),
+        prompt: t(
           "Create a folder under {0} (created with the uploaded files)",
           `${bucket}/${base ? `${base}/` : ""}`,
         ),
         validateInput: (v) => {
-          if (!v.trim()) return vscode.l10n.t("Folder name cannot be empty");
-          if (/[/\\]/.test(v))
-            return vscode.l10n.t("Folder name cannot contain / or \\");
+          if (!v.trim()) return t("Folder name cannot be empty");
+          if (/[/\\]/.test(v)) return t("Folder name cannot contain / or \\");
           return undefined;
         },
       });
@@ -92,7 +90,7 @@ export function registerUploadCommands(
       const location = base ? `${base}/${name.trim()}` : name.trim();
 
       const uris = await pickLocalFiles(
-        vscode.l10n.t("Upload to new folder {0}", `${bucket}/${location}`),
+        t("Upload to new folder {0}", `${bucket}/${location}`),
       );
       if (!uris?.length) return;
       await uploadFilesLocal(backendId, bucket, location, uris);

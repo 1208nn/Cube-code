@@ -1,4 +1,4 @@
-import * as assert from "assert";
+import { deq, eq } from "./backendStub";
 import * as vscode from "vscode";
 import { isMissingFile, refPrefix } from "../../language/providers";
 import { buildMatchers } from "../../language/scanner";
@@ -9,7 +9,7 @@ suite("reference completion prefix", () => {
       [{ id: "b", url: "https://oss.example.com", type: "cube" }],
       [],
     );
-    assert.deepStrictEqual(
+    deq(
       refPrefix("see https://oss.example.com/files/photos/a%20b/im", matchers),
       { bucket: "photos", dir: "a b", partial: "im" },
     );
@@ -20,10 +20,11 @@ suite("reference completion prefix", () => {
       [{ id: "s", url: "https://s3.example.com", type: "s3" }],
       [],
     );
-    assert.deepStrictEqual(
-      refPrefix("see https://s3.example.com/photos/a%20b/im", matchers),
-      { bucket: "photos", dir: "a b", partial: "im" },
-    );
+    deq(refPrefix("see https://s3.example.com/photos/a%20b/im", matchers), {
+      bucket: "photos",
+      dir: "a b",
+      partial: "im",
+    });
   });
 
   test("a partial bucket still lists buckets on both backends", () => {
@@ -34,33 +35,25 @@ suite("reference completion prefix", () => {
       ],
       [],
     );
-    assert.deepStrictEqual(refPrefix("https://s3.example.com/pho", matchers), {
+    deq(refPrefix("https://s3.example.com/pho", matchers), {
       bucket: "",
       dir: "",
       partial: "pho",
     });
-    assert.deepStrictEqual(
-      refPrefix("https://oss.example.com/files/pho", matchers),
-      { bucket: "", dir: "", partial: "pho" },
-    );
+    deq(refPrefix("https://oss.example.com/files/pho", matchers), {
+      bucket: "",
+      dir: "",
+      partial: "pho",
+    });
   });
 });
 
 suite("reference diagnostics", () => {
   test("only a definite FileNotFound counts as a missing reference", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/a.md");
-    assert.strictEqual(
-      isMissingFile(vscode.FileSystemError.FileNotFound(uri)),
-      true,
-    );
+    eq(isMissingFile(vscode.FileSystemError.FileNotFound(uri)), true);
     // Offline, 5xx and unconfigured say nothing about the file itself.
-    assert.strictEqual(
-      isMissingFile(new Error("Network error: Failed to fetch")),
-      false,
-    );
-    assert.strictEqual(
-      isMissingFile(vscode.FileSystemError.Unavailable("busy")),
-      false,
-    );
+    eq(isMissingFile(new Error("Network error: Failed to fetch")), false);
+    eq(isMissingFile(vscode.FileSystemError.Unavailable("busy")), false);
   });
 });

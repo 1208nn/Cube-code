@@ -15,8 +15,7 @@ export type CubeNode =
 
 /** Object key for a node (files/dirs). Dir keys end with '/'. */
 export function nodeKey(node: CubeNode): string {
-  if (node.kind === "bucket" || node.kind === "backend") return "";
-  return node.key;
+  return node.kind === "bucket" || node.kind === "backend" ? "" : node.key;
 }
 
 // `cube://{backendId}/{bucket}/{key}` — bucket rides in the path so keys stay

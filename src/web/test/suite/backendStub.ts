@@ -1,4 +1,16 @@
+import * as assert from "assert";
 import type { FileMeta, StorageBackend } from "../../types";
+
+export const eq: typeof assert.strictEqual = assert.strictEqual;
+export const deq: typeof assert.deepStrictEqual = assert.deepStrictEqual;
+
+/** Restore a global after each test in the current suite. */
+export const restoreGlobal = <K extends keyof typeof globalThis>(key: K) => {
+  const original = globalThis[key];
+  teardown(() => {
+    globalThis[key] = original;
+  });
+};
 
 /** Fills a FileMeta with defaults so stubs only state what a test reads. */
 export const file = (name: string, over: Partial<FileMeta> = {}): FileMeta => ({

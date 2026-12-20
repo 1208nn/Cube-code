@@ -1,11 +1,10 @@
-import * as assert from "assert";
 import * as vscode from "vscode";
 import type { FileMeta, StorageBackend } from "../../types";
 import { ApiError } from "../../backends/errors";
 import { ApiCode } from "../../types/cube";
 import type { BackendRegistry } from "../../backends/registry";
 import { CubeFileSystemProvider } from "../../fs/provider";
-import { fakeBackend, file } from "./backendStub";
+import { deq, eq, fakeBackend, file } from "./backendStub";
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -99,11 +98,11 @@ suite("CubeFileSystemProvider save", () => {
     await provider.writeFile(uri, new Uint8Array([2]), options);
     release();
     await tick();
-    assert.deepStrictEqual(uploaded, [[1], [2]]);
+    deq(uploaded, [[1], [2]]);
 
     await provider.writeFile(uri, new Uint8Array([3]), options);
     await tick();
-    assert.deepStrictEqual(uploaded, [[1], [2], [3]]);
+    deq(uploaded, [[1], [2], [3]]);
   });
 
   test("a save after editor close mid-upload reuses the flush loop", async () => {
@@ -123,7 +122,7 @@ suite("CubeFileSystemProvider save", () => {
       await provider.writeFile(uri, new Uint8Array([2]), options);
       release();
       await tick();
-      assert.deepStrictEqual(uploaded, [[1], [2]]);
+      deq(uploaded, [[1], [2]]);
     } finally {
       closeStub.restore();
     }
@@ -164,7 +163,7 @@ suite("CubeFileSystemProvider save", () => {
 
       // The active loop must still own the uri: this save only replaces its
       // draft, it must not start a second concurrent upload.
-      assert.deepStrictEqual(uploaded, [[1], [2]]);
+      deq(uploaded, [[1], [2]]);
 
       while (resolvers.length) {
         resolvers.pop()!();
@@ -172,7 +171,7 @@ suite("CubeFileSystemProvider save", () => {
       }
       await tick(10);
       // The last content to land remotely must be the last saved draft.
-      assert.deepStrictEqual(landed, [[2], [3]]);
+      deq(landed, [[2], [3]]);
     } finally {
       errorDialog.restore();
       closeStub.restore();
@@ -193,7 +192,7 @@ suite("CubeFileSystemProvider save", () => {
     try {
       await provider.writeFile(uri, new Uint8Array([7]), options);
       await tick(10); // save fails, the error notification waits for a click
-      assert.deepStrictEqual(uploaded, [[7]]);
+      deq(uploaded, [[7]]);
 
       errorDialog.resolve(errorDialog.retry);
       await tick(10);
@@ -201,7 +200,7 @@ suite("CubeFileSystemProvider save", () => {
       errorDialog.restore();
     }
 
-    assert.deepStrictEqual(uploaded, [[7], [7]]);
+    deq(uploaded, [[7], [7]]);
   });
 
   test("force overwrite deletes then re-uploads", async () => {
@@ -221,8 +220,8 @@ suite("CubeFileSystemProvider save", () => {
       prompts.restore();
     }
 
-    assert.strictEqual(attempts, 2);
-    assert.deepStrictEqual(deleted, ["bucket/exists.md"]);
+    eq(attempts, 2);
+    deq(deleted, ["bucket/exists.md"]);
   });
 
   test("an unrelated ApiError shows no delete prompt", async () => {
@@ -241,8 +240,8 @@ suite("CubeFileSystemProvider save", () => {
       prompts.restore();
     }
 
-    assert.strictEqual(prompts.prompted(), false);
-    assert.deepStrictEqual(deleted, []);
+    eq(prompts.prompted(), false);
+    deq(deleted, []);
   });
 });
 
@@ -267,13 +266,13 @@ suite("CubeFileSystemProvider invalidation", () => {
 
     const first = provider.readDirectory(uri);
     await tick();
-    assert.strictEqual(listed.length, 1);
+    eq(listed.length, 1);
 
     provider.invalidate("b", "bucket", "docs");
 
     const second = provider.readDirectory(uri);
     await tick();
-    assert.strictEqual(listed.length, 2);
+    eq(listed.length, 2);
 
     resolvers.forEach((resolve) => resolve());
     await Promise.all([first, second]);

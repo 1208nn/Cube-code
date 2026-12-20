@@ -2,7 +2,7 @@ import * as assert from "assert";
 import type { FileMeta, StorageBackend } from "../../types";
 import type { BackendRegistry } from "../../backends/registry";
 import { CubeTreeProvider } from "../../tree";
-import { fakeBackend, file } from "./backendStub";
+import { eq, fakeBackend, file } from "./backendStub";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -42,11 +42,11 @@ suite("CubeTreeProvider invalidation", () => {
 
     const first = provider.getChildren(node);
     await tick();
-    assert.strictEqual(listed.length, 1);
+    eq(listed.length, 1);
 
     const second = provider.getChildren(node);
     await tick();
-    assert.strictEqual(listed.length, 2);
+    eq(listed.length, 2);
 
     await assert.rejects(first, /listing failed/);
     await assert.rejects(second, /listing failed/);
@@ -60,14 +60,14 @@ suite("CubeTreeProvider invalidation", () => {
 
     const second = provider.getChildren(node);
     await tick();
-    assert.strictEqual(listed.length, 2);
+    eq(listed.length, 2);
 
     resolvers[0]();
     await tick();
 
     const third = provider.getChildren(node);
     await tick();
-    assert.strictEqual(listed.length, 2);
+    eq(listed.length, 2);
 
     resolvers[1]();
     await Promise.all([second, third]);

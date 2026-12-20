@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import {
   getDefaultBackend,
   getDefaultBucketRef,
+  setContext,
   syncToggleContextKeys,
   updateSetting,
   workspaceTarget,
@@ -9,6 +10,8 @@ import {
 import type { S3Credentials } from "../backends/sigv4";
 import type { CubeNode } from "../tree";
 import { confirmModal, type CommandContext } from "./shared";
+
+const { t } = vscode.l10n;
 
 // The view title mirrors the workspace default bucket, and menu `when`
 // clauses read the same state via a context key. Single-view containers
@@ -22,11 +25,7 @@ const syncDefaultBucket = (ctx: CommandContext) => {
     const resolved = ref && registry.resolveBucketRef(ref);
     const backend = resolved ? undefined : getDefaultBackend();
     treeView.title = resolved?.bucket ?? backend?.name ?? viewTitle;
-    void vscode.commands.executeCommand(
-      "setContext",
-      "cube-oss.hasDefaultBucket",
-      Boolean(resolved ?? backend),
-    );
+    setContext("cube-oss.hasDefaultBucket", Boolean(resolved ?? backend));
   };
   run();
   ctx.context.subscriptions.push(
@@ -76,18 +75,17 @@ export function registerConfigCommands(
 
   const askApiKey = (name: string) =>
     vscode.window.showInputBox({
-      title: vscode.l10n.t("Cube: Set API Key"),
-      prompt: vscode.l10n.t("Enter the API key for backend {0}", name),
+      title: t("Cube: Set API Key"),
+      prompt: t("Enter the API key for backend {0}", name),
       password: true,
       ignoreFocusOut: true,
     });
 
   const askUrl = (prompt: string) =>
     vscode.window.showInputBox({
-      title: vscode.l10n.t("Cube: Add Backend"),
+      title: t("Cube: Add Backend"),
       prompt,
-      validateInput: (v) =>
-        v.trim() ? undefined : vscode.l10n.t("URL cannot be empty"),
+      validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
       ignoreFocusOut: true,
     });
 
@@ -95,35 +93,25 @@ export function registerConfigCommands(
     name: string,
   ): Promise<S3Credentials | undefined> => {
     const accessKeyId = await vscode.window.showInputBox({
-      title: vscode.l10n.t("Cube: Set API Key"),
-      prompt: vscode.l10n.t("Enter the S3 access key ID for backend {0}", name),
+      title: t("Cube: Set API Key"),
+      prompt: t("Enter the S3 access key ID for backend {0}", name),
       validateInput: (v) =>
-        v.trim()
-          ? undefined
-          : vscode.l10n.t("The access key ID cannot be empty"),
+        v.trim() ? undefined : t("The access key ID cannot be empty"),
       ignoreFocusOut: true,
     });
     if (!accessKeyId?.trim()) return undefined;
     const secretAccessKey = await vscode.window.showInputBox({
-      title: vscode.l10n.t("Cube: Set API Key"),
-      prompt: vscode.l10n.t(
-        "Enter the S3 secret access key for backend {0}",
-        name,
-      ),
+      title: t("Cube: Set API Key"),
+      prompt: t("Enter the S3 secret access key for backend {0}", name),
       password: true,
       validateInput: (v) =>
-        v.trim()
-          ? undefined
-          : vscode.l10n.t("The secret access key cannot be empty"),
+        v.trim() ? undefined : t("The secret access key cannot be empty"),
       ignoreFocusOut: true,
     });
     if (!secretAccessKey?.trim()) return undefined;
     const sessionToken = await vscode.window.showInputBox({
-      title: vscode.l10n.t("Cube: Set API Key"),
-      prompt: vscode.l10n.t(
-        "S3 session token for {0}; leave empty if not used",
-        name,
-      ),
+      title: t("Cube: Set API Key"),
+      prompt: t("S3 session token for {0}; leave empty if not used", name),
       password: true,
       ignoreFocusOut: true,
     });
@@ -149,7 +137,7 @@ export function registerConfigCommands(
         if (key === undefined) return;
         await registry.setApiKey(backend.id, key.trim());
       }
-      await refreshAndNotify(vscode.l10n.t("Cube: API key saved."));
+      await refreshAndNotify(t("Cube: API key saved."));
     }),
 
     reg("cube.clearApiKey", async () => {
@@ -157,30 +145,25 @@ export function registerConfigCommands(
       if (!backend) return;
       if (backend.type === "s3") await registry.clearS3Credentials(backend.id);
       else await registry.clearApiKey(backend.id);
-      await refreshAndNotify(vscode.l10n.t("Cube: API key cleared."));
+      await refreshAndNotify(t("Cube: API key cleared."));
     }),
 
     reg("cube.setApiUrl", async () => {
       const backend = await pickBackendOrAdd();
       if (!backend) return;
       const url = await vscode.window.showInputBox({
-        title: vscode.l10n.t("Cube: Set API URL"),
+        title: t("Cube: Set API URL"),
         prompt:
           backend.type === "s3"
-            ? vscode.l10n.t(
-                "S3-compatible endpoint URL, e.g. https://s3.example.com",
-              )
-            : vscode.l10n.t(
-                "Cube OSS backend URL, e.g. https://oss.example.com",
-              ),
+            ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
+            : t("Cube OSS backend URL, e.g. https://oss.example.com"),
         value: backend.url,
-        validateInput: (v) =>
-          v.trim() ? undefined : vscode.l10n.t("URL cannot be empty"),
+        validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
         ignoreFocusOut: true,
       });
       if (!url?.trim()) return;
       await registry.updateBackend(backend.id, url.trim());
-      await refreshAndNotify(vscode.l10n.t("Cube: API URL saved."));
+      await refreshAndNotify(t("Cube: API URL saved."));
     }),
 
     reg("cube.setCdnUrl", async (node?: CubeNode) => {
@@ -189,47 +172,45 @@ export function registerConfigCommands(
       // Public S3 URLs are always path-style off the endpoint; no CDN slot.
       if (backend.type === "s3") {
         void vscode.window.showInformationMessage(
-          vscode.l10n.t("CDN URLs apply to Cube backends only."),
+          t("CDN URLs apply to Cube backends only."),
         );
         return;
       }
       const cdn = await vscode.window.showInputBox({
-        title: vscode.l10n.t("Cube: Set CDN URL"),
-        prompt: vscode.l10n.t(
+        title: t("Cube: Set CDN URL"),
+        prompt: t(
           "CDN URL for {0}, e.g. https://cdn.example.com; leave empty to disable",
           backend.name,
         ),
         value: backend.cdn ?? "",
         validateInput: (v) =>
           v.trim() && !/^https?:\/\//i.test(v.trim())
-            ? vscode.l10n.t("URL must start with http:// or https://")
+            ? t("URL must start with http:// or https://")
             : undefined,
         ignoreFocusOut: true,
       });
       if (cdn === undefined) return;
       await registry.setCdnUrl(backend.id, cdn);
-      await refreshAndNotify(vscode.l10n.t("Cube: CDN URL saved."));
+      await refreshAndNotify(t("Cube: CDN URL saved."));
     }),
 
     reg("cube.addBackend", async () => {
       const type = await vscode.window.showQuickPick(
         [
           {
-            label: vscode.l10n.t("Cube OSS"),
-            detail: vscode.l10n.t("Uses API key authentication"),
+            label: t("Cube OSS"),
+            detail: t("Uses API key authentication"),
             value: "cube" as const,
           },
           {
-            label: vscode.l10n.t("S3-compatible"),
-            detail: vscode.l10n.t(
-              "Any S3-compatible endpoint (MinIO, Cloudflare R2, OSS)",
-            ),
+            label: t("S3-compatible"),
+            detail: t("Any S3-compatible endpoint (MinIO, Cloudflare R2, OSS)"),
             value: "s3" as const,
           },
         ],
         {
-          title: vscode.l10n.t("Cube: Add Backend"),
-          placeHolder: vscode.l10n.t("Backend type"),
+          title: t("Cube: Add Backend"),
+          placeHolder: t("Backend type"),
           ignoreFocusOut: true,
         },
       );
@@ -237,7 +218,7 @@ export function registerConfigCommands(
 
       if (type.value === "cube") {
         const url = await askUrl(
-          vscode.l10n.t("Cube OSS backend URL, e.g. https://oss.example.com"),
+          t("Cube OSS backend URL, e.g. https://oss.example.com"),
         );
         if (!url?.trim()) return;
         // The first backend's key comes from the walkthrough / tree welcome.
@@ -245,24 +226,20 @@ export function registerConfigCommands(
         const backend = await registry.addBackend(url);
         const key = first ? undefined : await askApiKey(backend.name);
         if (key?.trim()) await registry.setApiKey(backend.id, key.trim());
-        await refreshAndNotify(
-          vscode.l10n.t("Cube: Backend {0} added.", backend.name),
-        );
+        await refreshAndNotify(t("Cube: Backend {0} added.", backend.name));
         return;
       }
 
       const url = await askUrl(
-        vscode.l10n.t(
-          "S3-compatible endpoint URL, e.g. https://s3.example.com",
-        ),
+        t("S3-compatible endpoint URL, e.g. https://s3.example.com"),
       );
       if (!url?.trim()) return;
       const region = await vscode.window.showInputBox({
-        title: vscode.l10n.t("Cube: Add Backend"),
-        prompt: vscode.l10n.t("S3 region, e.g. us-east-1"),
+        title: t("Cube: Add Backend"),
+        prompt: t("S3 region, e.g. us-east-1"),
         value: "us-east-1",
         validateInput: (v) =>
-          v.trim() ? undefined : vscode.l10n.t("Region cannot be empty"),
+          v.trim() ? undefined : t("Region cannot be empty"),
         ignoreFocusOut: true,
       });
       if (!region?.trim()) return;
@@ -270,26 +247,19 @@ export function registerConfigCommands(
       if (!creds) return;
       const backend = await registry.addBackend(url, "s3", region);
       await registry.setS3Credentials(backend.id, creds);
-      await refreshAndNotify(
-        vscode.l10n.t("Cube: Backend {0} added.", backend.name),
-      );
+      await refreshAndNotify(t("Cube: Backend {0} added.", backend.name));
     }),
 
     reg("cube.removeBackend", async (node?: CubeNode) => {
       const target = await pickBackendTarget(node);
       if (!target) return;
       const confirm = await confirmModal(
-        vscode.l10n.t(
-          "Remove backend {0}? Its API key is deleted too.",
-          target.name,
-        ),
-        vscode.l10n.t("Remove"),
+        t("Remove backend {0}? Its API key is deleted too.", target.name),
+        t("Remove"),
       );
       if (!confirm) return;
       await registry.removeBackend(target.id);
-      await refreshAndNotify(
-        vscode.l10n.t("Cube: Backend {0} removed.", target.name),
-      );
+      await refreshAndNotify(t("Cube: Backend {0} removed.", target.name));
     }),
 
     reg("cube.renameBackend", async (node?: CubeNode) => {
@@ -297,22 +267,22 @@ export function registerConfigCommands(
       if (!target) return;
       const name = (
         await vscode.window.showInputBox({
-          title: vscode.l10n.t("Cube: Rename Backend"),
-          prompt: vscode.l10n.t("New display name for {0}", target.name),
+          title: t("Cube: Rename Backend"),
+          prompt: t("New display name for {0}", target.name),
           value: target.name,
           validateInput: (v) =>
             v.trim() &&
             registry
               .list()
               .some((b) => b.name === v.trim() && b.id !== target.id)
-              ? vscode.l10n.t("A backend with this name already exists")
+              ? t("A backend with this name already exists")
               : undefined,
           ignoreFocusOut: true,
         })
       )?.trim();
       if (!name || name === target.name) return;
       await registry.renameBackend(target.id, name);
-      await refreshAndNotify(vscode.l10n.t("Cube: Backend {0} renamed.", name));
+      await refreshAndNotify(t("Cube: Backend {0} renamed.", name));
     }),
 
     reg("cube.setDefaultBackend", async (node?: CubeNode) => {
@@ -322,7 +292,7 @@ export function registerConfigCommands(
       await updateSetting("default.backend", target.name, workspaceTarget());
       await updateSetting("default.bucket", undefined, workspaceTarget());
       await refreshAndNotify(
-        vscode.l10n.t("Cube: {0} is now the default backend.", target.name),
+        t("Cube: {0} is now the default backend.", target.name),
       );
     }),
 

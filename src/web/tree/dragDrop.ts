@@ -8,6 +8,8 @@ import type { CubeNode } from "./types";
 import { nodeKey, nodeUriString } from "./types";
 import type { CubeTreeProvider } from "./provider";
 
+const { t } = vscode.l10n;
+
 // Drop => upload; drag from tree => real files the OS can save anywhere.
 export class CubeDragDropController implements vscode.TreeDragAndDropController<CubeNode> {
   private static readonly TREE_MIME = "application/vnd.code.tree.cubeexplorer";
@@ -37,9 +39,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     if (dataTransfer.get(CubeDragDropController.TREE_MIME)) return;
     if (!target || target.kind === "backend") {
       await vscode.window.showWarningMessage(
-        vscode.l10n.t(
-          "Cube: Drop files onto a bucket, folder, or file to upload.",
-        ),
+        t("Cube: Drop files onto a bucket, folder, or file to upload."),
       );
       return;
     }

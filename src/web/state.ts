@@ -116,8 +116,8 @@ export const setShowAllBuckets = (value: boolean): void => {
   showAllBuckets = value;
 };
 
-const setContext = (key: string, value: unknown) =>
-  void vscode.commands.executeCommand("setContext", key, value);
+export const setContext = (key: string, value: unknown) =>
+  vscode.commands.executeCommand("setContext", key, value);
 
 export function syncToggleContextKeys(): void {
   const cfg = vscode.workspace.getConfiguration("cube-oss");

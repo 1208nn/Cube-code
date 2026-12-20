@@ -8,6 +8,8 @@ import {
 } from "./util";
 import type { CubeTreeProvider } from "./tree/provider";
 
+const { t } = vscode.l10n;
+
 export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   return {
@@ -28,8 +30,7 @@ export function webpConvertibleRegex(): RegExp {
     .filter(Boolean)
     .map((ext) => escapeRegExp(ext.startsWith(".") ? ext : `.${ext}`));
   // An empty whitelist must match nothing, not everything.
-  if (!parts.length) return /$^/;
-  return new RegExp(`(${parts.join("|")})$`, "i");
+  return parts.length ? new RegExp(`(${parts.join("|")})$`, "i") : /$^/;
 }
 
 export const fileItems = (uris: readonly vscode.Uri[]) =>
@@ -57,7 +58,7 @@ export async function uploadFiles(
   let done: boolean;
   try {
     done = await withTransfer(
-      vscode.l10n.t("Cube: Uploading to {0}", dest),
+      t("Cube: Uploading to {0}", dest),
       async (progress, progressToken) => {
         const signal = abortSignal(token, progressToken);
         const regex = webpConvertibleRegex();
@@ -90,6 +91,6 @@ export async function uploadFiles(
   }
   if (done)
     await vscode.window.showInformationMessage(
-      vscode.l10n.t("Cube: Uploaded {0} files to {1}.", items.length, dest),
+      t("Cube: Uploaded {0} files to {1}.", items.length, dest),
     );
 }

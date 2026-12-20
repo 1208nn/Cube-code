@@ -5,6 +5,8 @@ import { networkFetch, readBody, requestXhr } from "./http";
 import type { S3Credentials } from "./sigv4";
 import { awsUriEncode, signRequest } from "./sigv4";
 
+const { t } = vscode.l10n;
+
 // S3 has no server-side type info; the tree/thumbnail/insert flows only
 // distinguish images from everything else.
 const IMAGE_EXTENSIONS = new Set([
@@ -82,9 +84,7 @@ function errorFrom(status: number, body: string): Error {
   const message = xmlText(body, "Message");
   if (status === 403 || (code && AUTH_CODES.has(code)))
     return new AuthError(
-      vscode.l10n.t(
-        "S3 access was denied. Check the access keys and bucket policy.",
-      ),
+      t("S3 access was denied. Check the access keys and bucket policy."),
     );
   return new ApiError(message || code || String(status), status);
 }
@@ -100,8 +100,7 @@ export class S3Client implements StorageBackend {
 
   private endpoint(): string {
     const base = this.getBackend()?.url.trim();
-    if (!base)
-      throw new ConfigError(vscode.l10n.t("S3 endpoint URL is not configured"));
+    if (!base) throw new ConfigError(t("S3 endpoint URL is not configured"));
     return base.replace(/\/+$/, "");
   }
 
@@ -131,7 +130,7 @@ export class S3Client implements StorageBackend {
     const credentials = await this.getCredentials();
     if (!credentials)
       throw new AuthError(
-        vscode.l10n.t(
+        t(
           "S3 access keys are missing or invalid. Run 'Cube: Set API Key' first.",
         ),
       );

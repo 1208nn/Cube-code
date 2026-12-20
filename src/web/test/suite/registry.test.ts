@@ -1,4 +1,4 @@
-import * as assert from "assert";
+import { eq } from "./backendStub";
 import * as vscode from "vscode";
 import { BackendRegistry } from "../../backends/registry";
 import { backendIdFromUrl } from "../../state";
@@ -41,11 +41,11 @@ suite("BackendRegistry credential queries", () => {
       accessKeyId: "ak",
       secretAccessKey: "sk",
     });
-    assert.strictEqual(await registry.hasS3Credentials(), true);
-    assert.strictEqual(await registry.hasApiKey(), false);
+    eq(await registry.hasS3Credentials(), true);
+    eq(await registry.hasApiKey(), false);
 
     await registry.setApiKey(ID, "k");
-    assert.strictEqual(await registry.hasApiKey(), true);
+    eq(await registry.hasApiKey(), true);
   });
 
   test("clearing removes the matching kind only", async () => {
@@ -55,9 +55,9 @@ suite("BackendRegistry credential queries", () => {
       secretAccessKey: "sk",
     });
     await registry.clearApiKey(ID);
-    assert.strictEqual(await registry.hasApiKey(), false);
-    assert.strictEqual(await registry.hasS3Credentials(), true);
+    eq(await registry.hasApiKey(), false);
+    eq(await registry.hasS3Credentials(), true);
     await registry.clearS3Credentials(ID);
-    assert.strictEqual(await registry.hasS3Credentials(), false);
+    eq(await registry.hasS3Credentials(), false);
   });
 });

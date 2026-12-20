@@ -3,6 +3,7 @@ import { S3Client } from "../../backends/s3";
 import { ApiError, AuthError } from "../../backends/errors";
 import type { S3Credentials } from "../../backends/sigv4";
 import { signRequest } from "../../backends/sigv4";
+import { deq, eq, restoreGlobal } from "./backendStub";
 
 const CREDENTIALS: S3Credentials = {
   accessKeyId: "AKIAIOSFODNN7EXAMPLE",
@@ -21,12 +22,12 @@ suite("signRequest (SigV4)", () => {
       region: "us-east-1",
       now: new Date("2013-05-24T00:00:00Z"),
     });
-    assert.strictEqual(signed["x-amz-date"], "20130524T000000Z");
-    assert.strictEqual(
+    eq(signed["x-amz-date"], "20130524T000000Z");
+    eq(
       signed["x-amz-content-sha256"],
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     );
-    assert.strictEqual(
+    eq(
       signed.authorization,
       "AWS4-HMAC-SHA256 " +
         "Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, " +
@@ -43,7 +44,7 @@ suite("signRequest (SigV4)", () => {
       region: "us-east-1",
       now: new Date("2026-01-02T03:04:05Z"),
     });
-    assert.strictEqual(signed["x-amz-content-sha256"], "UNSIGNED-PAYLOAD");
+    eq(signed["x-amz-content-sha256"], "UNSIGNED-PAYLOAD");
     assert.match(
       signed.authorization,
       /SignedHeaders=host;x-amz-content-sha256;x-amz-date,/,
@@ -58,7 +59,7 @@ suite("signRequest (SigV4)", () => {
       region: "us-east-1",
       now: new Date("2026-01-02T03:04:05Z"),
     });
-    assert.strictEqual(signed["x-amz-security-token"], "tok");
+    eq(signed["x-amz-security-token"], "tok");
     assert.match(
       signed.authorization,
       /SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token,/,
@@ -76,11 +77,7 @@ const xmlResponse = (body: string, status = 200): Response =>
   new Response(body, { status });
 
 suite("S3Client listing", () => {
-  const originalFetch = globalThis.fetch;
-
-  teardown(() => {
-    globalThis.fetch = originalFetch;
-  });
+  restoreGlobal("fetch");
 
   test("parses Contents and CommonPrefixes into FileMeta", async () => {
     const urls: URL[] = [];
@@ -106,7 +103,7 @@ suite("S3Client listing", () => {
       );
     };
     const metas = await client().listFiles("bucket", "photos");
-    assert.deepStrictEqual(
+    deq(
       metas.map((m) => [m.name, m.type, m.size, m.object_key]),
       [
         ["a.png", "image", 123, "photos/a.png"],
@@ -114,11 +111,8 @@ suite("S3Client listing", () => {
         ["dir", "dir", 0, "photos/dir/"],
       ],
     );
-    assert.strictEqual(urls.length, 1);
-    assert.strictEqual(
-      urls[0].search,
-      "?list-type=2&delimiter=%2F&prefix=photos%2F",
-    );
+    eq(urls.length, 1);
+    eq(urls[0].search, "?list-type=2&delimiter=%2F&prefix=photos%2F");
   });
 
   test("percent-encodes the prefix the way the canonical query does", async () => {
@@ -151,7 +145,7 @@ suite("S3Client listing", () => {
         </ListBucketResult>`,
       );
     const metas = await client().listFiles("bucket", "");
-    assert.deepStrictEqual(
+    deq(
       metas.map((m) => [m.name, m.object_key]),
       [
         [`it's "a&b'.png`, `photos/it's "a&b'.png`],
@@ -184,18 +178,15 @@ suite("S3Client listing", () => {
       return xmlResponse(pages[urls.length - 1] ?? "");
     };
     const metas = await client().listFiles("bucket", "");
-    assert.deepStrictEqual(
+    deq(
       metas.map((m) => m.name),
       ["a.png", "b.png", "c.png"],
     );
-    assert.strictEqual(urls.length, 3);
+    eq(urls.length, 3);
     assert.ok(!urls[0].search.includes("continuation-token"));
     assert.ok(urls[1].search.includes("continuation-token=next%2F1"));
     // Page 3 carries exactly one token — page 2's — not a stale first one.
-    assert.strictEqual(
-      urls[2].search.split("continuation-token").length - 1,
-      1,
-    );
+    eq(urls[2].search.split("continuation-token").length - 1, 1);
     assert.ok(urls[2].search.includes("continuation-token=next%2F2"));
   });
 
@@ -209,16 +200,12 @@ suite("S3Client listing", () => {
           </Buckets>
         </ListAllMyBucketsResult>`,
       );
-    assert.deepStrictEqual(await client().listBuckets(), ["one", "two"]);
+    deq(await client().listBuckets(), ["one", "two"]);
   });
 });
 
 suite("S3Client errors", () => {
-  const originalFetch = globalThis.fetch;
-
-  teardown(() => {
-    globalThis.fetch = originalFetch;
-  });
+  restoreGlobal("fetch");
 
   test("maps AccessDenied XML to AuthError", async () => {
     globalThis.fetch = async () =>
@@ -249,8 +236,8 @@ suite("S3Client errors", () => {
       assert.fail("expected ApiError");
     } catch (e) {
       assert.ok(e instanceof ApiError);
-      assert.strictEqual(e.code, 404);
-      assert.strictEqual(e.message, "The bucket does not exist");
+      eq(e.code, 404);
+      eq(e.message, "The bucket does not exist");
     }
   });
 
@@ -274,23 +261,17 @@ suite("S3Client errors", () => {
 suite("S3Client URLs", () => {
   test("fileUrl is the path-style URL with per-segment encoding", () => {
     const c = client();
-    assert.strictEqual(
+    eq(
       c.fileUrl("my bucket", "photos/a b.png"),
       "https://s3.example.com/my%20bucket/photos/a%20b.png",
     );
     // !'()* are percent-encoded on the wire, matching the canonical URI
     // (encodeURIComponent would leave them bare) — for buckets too.
-    assert.strictEqual(
+    eq(
       c.fileUrl("bucket", "it's (1).png"),
       "https://s3.example.com/bucket/it%27s%20%281%29.png",
     );
-    assert.strictEqual(
-      c.fileUrl("b(1)", "k"),
-      "https://s3.example.com/b%281%29/k",
-    );
-    assert.strictEqual(
-      c.thumbnailUrl("bucket", "a.png"),
-      c.fileUrl("bucket", "a.png"),
-    );
+    eq(c.fileUrl("b(1)", "k"), "https://s3.example.com/b%281%29/k");
+    eq(c.thumbnailUrl("bucket", "a.png"), c.fileUrl("bucket", "a.png"));
   });
 });

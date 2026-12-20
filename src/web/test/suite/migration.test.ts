@@ -1,4 +1,5 @@
 import * as assert from "assert";
+import { deq, eq } from "./backendStub";
 import * as vscode from "vscode";
 import {
   migrateCdnKeys,
@@ -7,6 +8,7 @@ import {
   migrateSettingScope,
 } from "../../migration";
 import { backendIdFromUrl } from "../../state";
+const GLOBAL = vscode.ConfigurationTarget.Global;
 
 const cfg = vscode.workspace.getConfiguration("cube-oss");
 const globalVal = (key: string): unknown =>
@@ -28,7 +30,7 @@ const fakeConfig = (values: Record<string, unknown>) => {
 
 suite("migrateSettingScope", () => {
   const scope = "globalValue" as const;
-  const target = vscode.ConfigurationTarget.Global;
+  const target = GLOBAL;
 
   const migrate = async (values: Record<string, unknown>) => {
     const { cfg, updates } = fakeConfig(values);
@@ -43,21 +45,20 @@ suite("migrateSettingScope", () => {
   };
 
   test("copies the legacy value and clears the legacy key", async () => {
-    assert.deepStrictEqual(await migrate({ convertWebp: false }), [
+    deq(await migrate({ convertWebp: false }), [
       ["webp.convert", false],
       ["convertWebp", undefined],
     ]);
   });
 
   test("keeps the new-key value and only clears the legacy key", async () => {
-    assert.deepStrictEqual(
-      await migrate({ convertWebp: false, "webp.convert": true }),
-      [["convertWebp", undefined]],
-    );
+    deq(await migrate({ convertWebp: false, "webp.convert": true }), [
+      ["convertWebp", undefined],
+    ]);
   });
 
   test("does nothing when the legacy key is unset", async () => {
-    assert.deepStrictEqual(await migrate({}), []);
+    deq(await migrate({}), []);
   });
 });
 
@@ -68,41 +69,37 @@ suite("migrateCdnKeys", () => {
       "backend.cdn": { app: "https://cdn.example.com" },
     };
     const { cfg, updates } = fakeConfig(values);
-    await migrateCdnKeys(cfg, vscode.ConfigurationTarget.Global, "globalValue");
-    assert.deepStrictEqual(updates, [
+    await migrateCdnKeys(cfg, GLOBAL, "globalValue");
+    deq(updates, [
       ["backend.cdn", { "https://a.example.com": "https://cdn.example.com" }],
     ]);
     updates.length = 0;
-    await migrateCdnKeys(cfg, vscode.ConfigurationTarget.Global, "globalValue");
-    assert.deepStrictEqual(updates, []);
+    await migrateCdnKeys(cfg, GLOBAL, "globalValue");
+    deq(updates, []);
   });
 });
 
 suite("migrateRenamedSettings", () => {
   teardown(async () => {
-    await cfg.update(
-      "webp.convert",
-      undefined,
-      vscode.ConfigurationTarget.Global,
-    );
+    await cfg.update("webp.convert", undefined, GLOBAL);
   });
 
   test("untouched when no legacy value was set", async () => {
     await migrateRenamedSettings();
-    assert.strictEqual(globalVal("webp.convert"), undefined);
-    assert.strictEqual(globalVal("convertWebp"), undefined);
+    eq(globalVal("webp.convert"), undefined);
+    eq(globalVal("convertWebp"), undefined);
   });
 
   test("keeps an existing value for the new key", async () => {
-    await cfg.update("webp.convert", true, vscode.ConfigurationTarget.Global);
+    await cfg.update("webp.convert", true, GLOBAL);
     await migrateRenamedSettings();
-    assert.strictEqual(globalVal("webp.convert"), true);
+    eq(globalVal("webp.convert"), true);
   });
 });
 
 suite("backendIdFromUrl", () => {
   test("is stable across trailing slashes and whitespace", () => {
-    assert.strictEqual(
+    eq(
       backendIdFromUrl("https://oss.example.com/"),
       backendIdFromUrl("  https://oss.example.com  "),
     );
@@ -119,7 +116,7 @@ suite("backendIdFromUrl", () => {
 suite("migrateLegacyBackend", () => {
   teardown(async () => {
     for (const key of ["backend.entries", "api.url"])
-      await cfg.update(key, undefined, vscode.ConfigurationTarget.Global);
+      await cfg.update(key, undefined, GLOBAL);
   });
 
   const fakeSecrets = (values: Record<string, string | undefined>) => {
@@ -144,11 +141,11 @@ suite("migrateLegacyBackend", () => {
       "api.url": "https://oss.example.com",
     });
     await migrateLegacyBackend(cfg, secrets);
-    assert.deepStrictEqual(updates, [
+    deq(updates, [
       ["backend.entries", { "oss.example.com": "https://oss.example.com" }],
       ["api.url", undefined],
     ]);
-    assert.deepStrictEqual(secrets.calls, [
+    deq(secrets.calls, [
       `store:cube.apiKey.${backendIdFromUrl("https://oss.example.com")}`,
       "delete:cube.apiKey",
     ]);
@@ -158,23 +155,19 @@ suite("migrateLegacyBackend", () => {
     const secrets = fakeSecrets({});
     const { cfg, updates } = fakeConfig({});
     await migrateLegacyBackend(cfg, secrets);
-    assert.deepStrictEqual(updates, []);
-    assert.deepStrictEqual(secrets.calls, []);
+    deq(updates, []);
+    deq(secrets.calls, []);
   });
 
   test("keeps configured backends untouched", async () => {
-    await cfg.update(
-      "backend.entries",
-      { n: "https://x.example.com" },
-      vscode.ConfigurationTarget.Global,
-    );
+    await cfg.update("backend.entries", { n: "https://x.example.com" }, GLOBAL);
     const secrets = fakeSecrets({ "cube.apiKey": "k1" });
     await migrateLegacyBackend(
       fakeConfig({ "api.url": "https://oss.example.com" }).cfg,
       secrets,
     );
-    assert.deepStrictEqual(secrets.calls, []);
-    assert.deepStrictEqual(globalVal("backend.entries"), {
+    deq(secrets.calls, []);
+    deq(globalVal("backend.entries"), {
       n: "https://x.example.com",
     });
   });

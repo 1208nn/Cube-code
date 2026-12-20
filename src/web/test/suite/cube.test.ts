@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import { CubeClient } from "../../backends/cube";
 import { isAbortError } from "../../util";
+import { deq, eq, restoreGlobal } from "./backendStub";
 
 type ProgressCb = (e: {
   lengthComputable: boolean;
@@ -72,7 +73,7 @@ class FakeXhr {
 }
 
 suite("CubeClient XHR upload", () => {
-  const originalXhr = globalThis.XMLHttpRequest;
+  restoreGlobal("XMLHttpRequest");
   const upload = (
     onProgress: (loaded: number, total: number) => void = noop,
     signal?: AbortSignal,
@@ -86,15 +87,11 @@ suite("CubeClient XHR upload", () => {
     globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest;
   });
 
-  teardown(() => {
-    globalThis.XMLHttpRequest = originalXhr;
-  });
-
   test("forwards upload progress to the callback", async () => {
     FakeXhr.progress = { loaded: 5, total: 10 };
     const seen: [number, number][] = [];
     await upload((loaded, total) => seen.push([loaded, total]));
-    assert.deepStrictEqual(seen, [[5, 10]]);
+    deq(seen, [[5, 10]]);
   });
 
   test("aborted signal rejects with AbortError", async () => {
@@ -124,11 +121,7 @@ suite("CubeClient XHR upload", () => {
 });
 
 suite("CubeClient download", () => {
-  const originalFetch = globalThis.fetch;
-
-  teardown(() => {
-    globalThis.fetch = originalFetch;
-  });
+  restoreGlobal("fetch");
 
   test("assembles chunks in order and reports bytes", async () => {
     globalThis.fetch = async () =>
@@ -141,8 +134,8 @@ suite("CubeClient download", () => {
     const { bytes } = await download((loaded, total) =>
       seen.push([loaded, total]),
     );
-    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4, 5, 6, 7]);
-    assert.deepStrictEqual(seen, [
+    deq(Array.from(bytes), [1, 2, 3, 4, 5, 6, 7]);
+    deq(seen, [
       [3, 7],
       [7, 7],
     ]);
@@ -176,9 +169,9 @@ suite("CubeClient download", () => {
         () => (cancelled = true),
       );
     const { bytes, truncated } = await download(undefined, undefined, 0, 4);
-    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4]);
-    assert.strictEqual(truncated, true);
-    assert.strictEqual(cancelled, true);
+    deq(Array.from(bytes), [1, 2, 3, 4]);
+    eq(truncated, true);
+    eq(cancelled, true);
   });
 
   test("a body that ends exactly on the limit is not truncated", async () => {
@@ -188,7 +181,7 @@ suite("CubeClient download", () => {
         ctrl.close();
       }, 4);
     const { bytes, truncated } = await download(undefined, undefined, 0, 4);
-    assert.deepStrictEqual(Array.from(bytes), [1, 2, 3, 4]);
-    assert.strictEqual(truncated, false);
+    deq(Array.from(bytes), [1, 2, 3, 4]);
+    eq(truncated, false);
   });
 });

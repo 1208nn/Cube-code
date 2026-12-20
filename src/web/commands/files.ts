@@ -15,6 +15,8 @@ import {
   type Dest,
 } from "./shared";
 
+const { t: l10n } = vscode.l10n;
+
 export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
   const { reg, registry, backendFor, tree, treeView, fs } = ctx;
 
@@ -42,6 +44,15 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
     );
   };
 
+  // Most file commands act on the selected files.
+  const onFiles = (
+    name: string,
+    fn: (targets: Extract<CubeNode, { kind: "file" }>[]) => Promise<void>,
+  ) =>
+    reg(name, async (node: CubeNode, nodes?: readonly CubeNode[]) =>
+      fn(selectedFileNodes(node, nodes)),
+    );
+
   const closeDeletedTabs = async (targets: readonly CubeNode[]) => {
     const uris = new Set(targets.map((t) => nodeUri(t).toString()));
     const tabs = vscode.window.tabGroups.all
@@ -65,7 +76,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       await vscode.window.showInputBox({
         title: fallbackTitle,
         value: text,
-        prompt: vscode.l10n.t("Press Ctrl/Cmd+C to copy the text below"),
+        prompt: l10n("Press Ctrl/Cmd+C to copy the text below"),
       });
       return;
     }
@@ -81,8 +92,8 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
         targets
           .map((t) => (withBucket ? `${t.bucket}/${nodeKey(t)}` : nodeKey(t)))
           .join("\n"),
-        vscode.l10n.t("Cube: Copy relative path (copy manually)"),
-        vscode.l10n.t("Cube: Copied {0} relative path(s).", targets.length),
+        l10n("Cube: Copy relative path (copy manually)"),
+        l10n("Cube: Copied {0} relative path(s).", targets.length),
       );
     };
 
@@ -137,288 +148,247 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
   };
 
   return [
-    reg(
-      "cube.downloadFile",
-      async (node: CubeNode, nodes?: readonly CubeNode[]) => {
-        const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) return;
-        const multi = targets.length > 1;
+    onFiles("cube.downloadFile", async (targets) => {
+      if (!targets.length) return;
+      const multi = targets.length > 1;
 
-        // One file → save dialog gives the file itself; many → a folder.
-        let folder: vscode.Uri | undefined;
-        let target: vscode.Uri | undefined;
-        if (multi) {
-          const picked = await vscode.window.showOpenDialog({
-            canSelectFiles: false,
-            canSelectFolders: true,
-            openLabel: vscode.l10n.t("Download"),
-            title: vscode.l10n.t(
-              "Cube: Download {0} files to a folder",
-              targets.length,
-            ),
-          });
-          folder = picked?.[0];
-        } else
-          target = await vscode.window.showSaveDialog({
-            defaultUri: defaultDownloadUri(targets[0].meta.name),
-            saveLabel: vscode.l10n.t("Download"),
-          });
-        if (!folder && !target) return;
-        const dest = (name: string) =>
-          target ??
-          vscode.Uri.joinPath(
-            folder!,
-            // Object keys may contain ".."; joinPath would escape the folder.
-            ...name.split("/").map((s) => (s === ".." ? "_" : s)),
-          );
-
-        // Multi-select keeps relative paths so same-named files don't clash.
-        const scopes = new Set(
-          targets.map((t) => `${t.backendId}::${t.bucket}`),
-        );
-        const crossBackend = new Set(targets.map((t) => t.backendId)).size > 1;
-        const backendLabel = (id: string) =>
-          registry.list().find((b) => b.id === id)?.name ?? id;
-        const prefix = commonDir(targets.map((t) => t.key));
-        const destName = (t: (typeof targets)[number]) => {
-          const base = t.key.startsWith(prefix)
-            ? t.key.slice(prefix.length)
-            : t.key;
-          if (scopes.size === 1) return base;
-          // Cross-bucket downloads nest under the bucket; crossing backends
-          // nests under the backend name too, so same-named buckets can't
-          // overwrite each other.
-          return `${crossBackend ? `${backendLabel(t.backendId)}/` : ""}${t.bucket}/${base}`;
-        };
-
-        const done = await withTransfer(
-          multi
-            ? vscode.l10n.t("Cube: Downloading {0} files", targets.length)
-            : vscode.l10n.t("Cube: Downloading {0}", targets[0].meta.name),
-          (progress, token) =>
-            withFileProgress(
-              progress,
-              targets,
-              destName,
-              (t, name, onProgress) =>
-                downloadToFile(t, dest(name), onProgress, abortSignal(token)),
-            ),
-        );
-        if (done)
-          await vscode.window.showInformationMessage(
-            multi
-              ? vscode.l10n.t(
-                  "Cube: Downloaded {0} files to {1}.",
-                  targets.length,
-                  folder!.fsPath,
-                )
-              : vscode.l10n.t("Cube: Downloaded {0}.", targets[0].meta.name),
-          );
-      },
-    ),
-
-    reg(
-      "cube.renameFile",
-      async (node: CubeNode, nodes?: readonly CubeNode[]) => {
-        const targets = selectedFileNodes(node, nodes);
-        if (targets.length !== 1) {
-          await vscode.window.showWarningMessage(
-            vscode.l10n.t("Select a single file to rename."),
-          );
-          return;
-        }
-        const t = targets[0];
-        const backend = backendFor(t.backendId);
-        const oldKey = nodeKey(t);
-        const oldName = t.meta.name;
-        const location = parentLocation(oldKey);
-
-        const newName = await vscode.window.showInputBox({
-          title: vscode.l10n.t("Cube: Rename"),
-          value: oldName,
-          prompt: vscode.l10n.t("Enter the new file name"),
-          validateInput: (v) => {
-            if (!v.trim()) return vscode.l10n.t("File name cannot be empty");
-            if (/[/\\]/.test(v))
-              return vscode.l10n.t("File name cannot contain / or \\");
-            if (v.trim() === oldName)
-              return vscode.l10n.t("File name unchanged");
-            return undefined;
-          },
+      // One file → save dialog gives the file itself; many → a folder.
+      let folder: vscode.Uri | undefined;
+      let target: vscode.Uri | undefined;
+      if (multi) {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFiles: false,
+          canSelectFolders: true,
+          openLabel: l10n("Download"),
+          title: l10n("Cube: Download {0} files to a folder", targets.length),
         });
-
-        if (!newName) return;
-
-        const trimmedNewName = newName.trim();
-
-        // The server rejects overwrites; confirm before the destructive delete.
-        const targetKey = location
-          ? `${location}/${trimmedNewName}`
-          : trimmedNewName;
-        const siblings = await backend
-          .listFiles(t.bucket, location)
-          .catch(() => []);
-        const conflict = siblings.find(
-          (m) =>
-            m.object_key === targetKey ||
-            (m.type !== "dir" && m.name === trimmedNewName),
+        folder = picked?.[0];
+      } else
+        target = await vscode.window.showSaveDialog({
+          defaultUri: defaultDownloadUri(targets[0].meta.name),
+          saveLabel: l10n("Download"),
+        });
+      if (!folder && !target) return;
+      const dest = (name: string) =>
+        target ??
+        vscode.Uri.joinPath(
+          folder!,
+          // Object keys may contain ".."; joinPath would escape the folder.
+          ...name.split("/").map((s) => (s === ".." ? "_" : s)),
         );
-        if (conflict) {
-          const confirm = await confirmModal(
-            vscode.l10n.t(
-              "A file named {0} already exists. Replace it?",
-              trimmedNewName,
-            ),
-            vscode.l10n.t("Replace"),
-          );
-          if (!confirm) return;
-        }
 
-        try {
-          await vscode.window.withProgress(
-            {
-              location: vscode.ProgressLocation.Notification,
-              title: vscode.l10n.t(
-                "Cube: Renaming {0} to {1}",
-                oldName,
-                trimmedNewName,
-              ),
-              cancellable: false,
-            },
-            async () => {
-              const { bytes: data } = await backend.download(t.bucket, oldKey);
-              if (conflict) await backend.delete(t.bucket, conflict.object_key);
-              await backend.upload(t.bucket, location, trimmedNewName, data, {
-                convertWebp: false,
-                useUuid: false,
-              });
-              await backend.delete(t.bucket, oldKey);
-            },
-          );
-        } finally {
-          // The new file may be on the server even if the old delete failed.
-          tree.invalidate(t.backendId, t.bucket, location);
-          fs.invalidate(t.backendId, t.bucket, location);
-        }
+      // Multi-select keeps relative paths so same-named files don't clash.
+      const scopes = new Set(targets.map((t) => `${t.backendId}::${t.bucket}`));
+      const crossBackend = new Set(targets.map((t) => t.backendId)).size > 1;
+      const backendLabel = (id: string) =>
+        registry.list().find((b) => b.id === id)?.name ?? id;
+      const prefix = commonDir(targets.map((t) => t.key));
+      const destName = (t: (typeof targets)[number]) => {
+        const base = t.key.startsWith(prefix)
+          ? t.key.slice(prefix.length)
+          : t.key;
+        if (scopes.size === 1) return base;
+        // Cross-bucket downloads nest under the bucket; crossing backends
+        // nests under the backend name too, so same-named buckets can't
+        // overwrite each other.
+        return `${crossBackend ? `${backendLabel(t.backendId)}/` : ""}${t.bucket}/${base}`;
+      };
 
-        await closeDeletedTabs([t]);
-        await vscode.window.showInformationMessage(
-          vscode.l10n.t("Cube: Renamed {0} to {1}.", oldName, trimmedNewName),
-        );
-      },
-    ),
-
-    reg(
-      "cube.deleteFile",
-      async (node: CubeNode, nodes?: readonly CubeNode[]) => {
-        const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) return;
-        const confirm = await confirmModal(
-          vscode.l10n.t(
-            "Delete {0} selected files? This cannot be undone.",
-            targets.length,
+      const done = await withTransfer(
+        multi
+          ? l10n("Cube: Downloading {0} files", targets.length)
+          : l10n("Cube: Downloading {0}", targets[0].meta.name),
+        (progress, token) =>
+          withFileProgress(progress, targets, destName, (t, name, onProgress) =>
+            downloadToFile(t, dest(name), onProgress, abortSignal(token)),
           ),
-          vscode.l10n.t("Delete"),
+      );
+      if (done)
+        await vscode.window.showInformationMessage(
+          multi
+            ? l10n(
+                "Cube: Downloaded {0} files to {1}.",
+                targets.length,
+                folder!.fsPath,
+              )
+            : l10n("Cube: Downloaded {0}.", targets[0].meta.name),
+        );
+    }),
+
+    onFiles("cube.renameFile", async (targets) => {
+      if (targets.length !== 1) {
+        await vscode.window.showWarningMessage(
+          l10n("Select a single file to rename."),
+        );
+        return;
+      }
+      const t = targets[0];
+      const backend = backendFor(t.backendId);
+      const oldKey = nodeKey(t);
+      const oldName = t.meta.name;
+      const location = parentLocation(oldKey);
+
+      const newName = await vscode.window.showInputBox({
+        title: l10n("Cube: Rename"),
+        value: oldName,
+        prompt: l10n("Enter the new file name"),
+        validateInput: (v) => {
+          if (!v.trim()) return l10n("File name cannot be empty");
+          if (/[/\\]/.test(v)) return l10n("File name cannot contain / or \\");
+          if (v.trim() === oldName) return l10n("File name unchanged");
+          return undefined;
+        },
+      });
+
+      if (!newName) return;
+
+      const trimmedNewName = newName.trim();
+
+      // The server rejects overwrites; confirm before the destructive delete.
+      const targetKey = location
+        ? `${location}/${trimmedNewName}`
+        : trimmedNewName;
+      const siblings = await backend
+        .listFiles(t.bucket, location)
+        .catch(() => []);
+      const conflict = siblings.find(
+        (m) =>
+          m.object_key === targetKey ||
+          (m.type !== "dir" && m.name === trimmedNewName),
+      );
+      if (conflict) {
+        const confirm = await confirmModal(
+          l10n("A file named {0} already exists. Replace it?", trimmedNewName),
+          l10n("Replace"),
         );
         if (!confirm) return;
-        // Parts ride as the value: re-decoding the key would truncate a bucket name containing "::".
-        const invalids = new Map<string, Dest>();
-        const deleted: typeof targets = [];
-        try {
-          await vscode.window.withProgress(
-            {
-              location: vscode.ProgressLocation.Notification,
-              title: vscode.l10n.t("Cube: Deleting {0} files", targets.length),
-              cancellable: false,
-            },
-            async (progress) => {
-              const step = 100 / targets.length;
-              for (const t of targets) {
-                progress.report({ message: t.meta.name });
-                const key = nodeKey(t);
-                await backendFor(t.backendId).delete(t.bucket, key);
-                deleted.push(t);
-                const location = parentLocation(key);
-                invalids.set(dirCacheKey(t.backendId, t.bucket, location), {
-                  backendId: t.backendId,
-                  bucket: t.bucket,
-                  location,
-                });
-                progress.report({ increment: step });
-              }
-            },
-          );
-        } finally {
-          // A mid-batch failure must not leave already-deleted files in the
-          // tree or their editors open.
-          for (const { backendId, bucket, location } of invalids.values()) {
-            tree.invalidate(backendId, bucket, location);
-            fs.invalidate(backendId, bucket, location);
-          }
-          await closeDeletedTabs(deleted);
-        }
-        await vscode.window.showInformationMessage(
-          vscode.l10n.t("Cube: Deleted {0} files.", targets.length),
-        );
-      },
-    ),
+      }
 
-    reg(
-      "cube.copyFileUrl",
-      async (node: CubeNode, nodes?: readonly CubeNode[]) => {
-        const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) return;
-        const urls = targets
-          .map((t) => backendFor(t.backendId).fileUrl(t.bucket, nodeKey(t)))
-          .join("\n");
-        await copyText(
-          urls,
-          vscode.l10n.t(
-            "Cube: Copy {0} file URLs (copy manually)",
-            targets.length,
-          ),
-          targets.length > 1
-            ? vscode.l10n.t("Cube: Copied {0} file URLs.", targets.length)
-            : vscode.l10n.t("Cube: File URL copied to clipboard."),
+      try {
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: l10n("Cube: Renaming {0} to {1}", oldName, trimmedNewName),
+            cancellable: false,
+          },
+          async () => {
+            const { bytes: data } = await backend.download(t.bucket, oldKey);
+            if (conflict) await backend.delete(t.bucket, conflict.object_key);
+            await backend.upload(t.bucket, location, trimmedNewName, data, {
+              convertWebp: false,
+              useUuid: false,
+            });
+            await backend.delete(t.bucket, oldKey);
+          },
         );
-      },
-    ),
+      } finally {
+        // The new file may be on the server even if the old delete failed.
+        tree.invalidate(t.backendId, t.bucket, location);
+        fs.invalidate(t.backendId, t.bucket, location);
+      }
+
+      await closeDeletedTabs([t]);
+      await vscode.window.showInformationMessage(
+        l10n("Cube: Renamed {0} to {1}.", oldName, trimmedNewName),
+      );
+    }),
+
+    onFiles("cube.deleteFile", async (targets) => {
+      if (!targets.length) return;
+      const confirm = await confirmModal(
+        l10n(
+          "Delete {0} selected files? This cannot be undone.",
+          targets.length,
+        ),
+        l10n("Delete"),
+      );
+      if (!confirm) return;
+      // Parts ride as the value: re-decoding the key would truncate a bucket name containing "::".
+      const invalids = new Map<string, Dest>();
+      const deleted: typeof targets = [];
+      try {
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: l10n("Cube: Deleting {0} files", targets.length),
+            cancellable: false,
+          },
+          async (progress) => {
+            const step = 100 / targets.length;
+            for (const t of targets) {
+              progress.report({ message: t.meta.name });
+              const key = nodeKey(t);
+              await backendFor(t.backendId).delete(t.bucket, key);
+              deleted.push(t);
+              const location = parentLocation(key);
+              invalids.set(dirCacheKey(t.backendId, t.bucket, location), {
+                backendId: t.backendId,
+                bucket: t.bucket,
+                location,
+              });
+              progress.report({ increment: step });
+            }
+          },
+        );
+      } finally {
+        // A mid-batch failure must not leave already-deleted files in the
+        // tree or their editors open.
+        for (const { backendId, bucket, location } of invalids.values()) {
+          tree.invalidate(backendId, bucket, location);
+          fs.invalidate(backendId, bucket, location);
+        }
+        await closeDeletedTabs(deleted);
+      }
+      await vscode.window.showInformationMessage(
+        l10n("Cube: Deleted {0} files.", targets.length),
+      );
+    }),
+
+    onFiles("cube.copyFileUrl", async (targets) => {
+      if (!targets.length) return;
+      const urls = targets
+        .map((t) => backendFor(t.backendId).fileUrl(t.bucket, nodeKey(t)))
+        .join("\n");
+      await copyText(
+        urls,
+        l10n("Cube: Copy {0} file URLs (copy manually)", targets.length),
+        targets.length > 1
+          ? l10n("Cube: Copied {0} file URLs.", targets.length)
+          : l10n("Cube: File URL copied to clipboard."),
+      );
+    }),
 
     reg("cube.copyRelativePathWithBucket", copyRelativePath(true)),
     reg("cube.copyRelativePathWithoutBucket", copyRelativePath(false)),
 
-    reg(
-      "cube.insertFile",
-      async (node: CubeNode, nodes?: readonly CubeNode[]) => {
-        const targets = selectedFileNodes(node, nodes);
-        if (!targets.length) return;
-        const editor = vscode.window.activeTextEditor;
-        if (!editor) {
-          await vscode.window.showWarningMessage(
-            vscode.l10n.t("Cube: Open a text editor to insert at the cursor."),
-          );
-          return;
-        }
-        const cfg = vscode.workspace.getConfiguration("cube-oss");
-        const format =
-          editor.document.languageId === "markdown"
-            ? "markdown"
-            : cfg.get<"fullPath" | "relativePath" | "custom">("insert.format")!;
-        const template = cfg.get<string>("insert.template")!;
-        const text = targets
-          .map((t) =>
-            renderInsertText(t, backendFor(t.backendId), format, template),
-          )
-          .join("\n");
-        const ok = await editor.edit((b) =>
-          editor.selections.forEach((s) => b.insert(s.active, text)),
+    onFiles("cube.insertFile", async (targets) => {
+      if (!targets.length) return;
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        await vscode.window.showWarningMessage(
+          l10n("Cube: Open a text editor to insert at the cursor."),
         );
-        if (!ok)
-          await vscode.window.showWarningMessage(
-            vscode.l10n.t("Cube: Could not insert at the cursor."),
-          );
-      },
-    ),
+        return;
+      }
+      const cfg = vscode.workspace.getConfiguration("cube-oss");
+      const format =
+        editor.document.languageId === "markdown"
+          ? "markdown"
+          : cfg.get<"fullPath" | "relativePath" | "custom">("insert.format")!;
+      const template = cfg.get<string>("insert.template")!;
+      const text = targets
+        .map((t) =>
+          renderInsertText(t, backendFor(t.backendId), format, template),
+        )
+        .join("\n");
+      const ok = await editor.edit((b) =>
+        editor.selections.forEach((s) => b.insert(s.active, text)),
+      );
+      if (!ok)
+        await vscode.window.showWarningMessage(
+          l10n("Cube: Could not insert at the cursor."),
+        );
+    }),
 
     reg("cube.openFile", async (node?: CubeNode) => {
       if (node?.kind !== "file") return;
@@ -433,13 +403,9 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 // Longest common directory prefix, segment-boundary aware; "" = bucket root.
 function commonDir(paths: readonly string[]): string {
   const dirs = (p: string) => p.split("/").slice(0, -1);
-  let common = dirs(paths[0]);
-  for (const p of paths.slice(1)) {
-    const d = dirs(p);
-    let i = 0;
-    while (i < common.length && common[i] === d[i]) i++;
-    common = common.slice(0, i);
-  }
+  const common = dirs(paths[0]).filter((seg, i) =>
+    paths.every((p) => dirs(p)[i] === seg),
+  );
   return common.length ? `${common.join("/")}/` : "";
 }
 

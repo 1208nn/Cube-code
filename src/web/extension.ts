@@ -5,7 +5,7 @@ import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { registerLanguageFeatures } from "./language";
 import { runMigrations } from "./migration";
-import { syncToggleContextKeys } from "./state";
+import { setContext, syncToggleContextKeys } from "./state";
 import { CubeDragDropController, CubeTreeProvider } from "./tree";
 
 export async function activate(
@@ -15,15 +15,10 @@ export async function activate(
 
   const registry = new BackendRegistry(context.secrets);
   const syncContext = async () => {
-    void vscode.commands.executeCommand(
-      "setContext",
-      "cube-oss.hasBackend",
-      registry.list().length > 0,
-    );
+    setContext("cube-oss.hasBackend", registry.list().length > 0);
     // "hasApiKey" reads "has any credentials at all": either kind unlocks
     // the same welcome step, so S3-only users must count too.
-    await vscode.commands.executeCommand(
-      "setContext",
+    await setContext(
       "cube-oss.hasApiKey",
       (await registry.hasApiKey()) || (await registry.hasS3Credentials()),
     );

@@ -5,6 +5,8 @@ import { ApiError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
 import { DirListCache, dirCacheKey, parentLocation } from "../util";
 
+const { t } = vscode.l10n;
+
 // #region Helpers
 interface ParsedUri {
   backendId: string;
@@ -214,10 +216,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     entry: SaveEntry,
     e: unknown,
   ): void {
-    const retry = vscode.l10n.t("Retry");
+    const retry = t("Retry");
     void vscode.window
       .showErrorMessage(
-        vscode.l10n.t(
+        t(
           "Cube: {0} Changes remain in the editor.",
           e instanceof Error ? e.message : String(e),
         ),
@@ -253,22 +255,20 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
         // The backend rejects an existing key with FileAlreadyExists.
         if (!(e instanceof ApiError && e.code === ApiCode.FileAlreadyExists))
           throw e;
-        const overwriteLabel = vscode.l10n.t("Force Overwrite");
+        const overwriteLabel = t("Force Overwrite");
         const choice = await vscode.window.showInformationMessage(
-          vscode.l10n.t(
+          t(
             "File already exists: {0}\nForce overwrite (delete and re-upload)?",
             fileName,
           ),
           { modal: false },
           overwriteLabel,
-          vscode.l10n.t("Cancel"),
+          t("Cancel"),
         );
         if (!entry.draft) return;
         if (choice !== overwriteLabel) {
           await vscode.window.showInformationMessage(
-            vscode.l10n.t(
-              "Cube: Overwrite cancelled; changes remain in the editor.",
-            ),
+            t("Cube: Overwrite cancelled; changes remain in the editor."),
           );
           return;
         }
@@ -286,9 +286,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     // cancels an unconfirmed overwrite prompt (handled above).
     this.touch(backendId, bucket, location);
     this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
-    void vscode.window.showInformationMessage(
-      vscode.l10n.t("Cube: Saved to OSS."),
-    );
+    void vscode.window.showInformationMessage(t("Cube: Saved to OSS."));
   }
 
   // #endregion
@@ -301,7 +299,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { backendId, bucket, key } = this.parse(uri);
     if (!bucket || !key || key.endsWith("/"))
       throw vscode.FileSystemError.NoPermissions(
-        vscode.l10n.t("Deleting folders is not supported by Cube OSS"),
+        t("Deleting folders is not supported by Cube OSS"),
       );
 
     await this.backend(uri).delete(bucket, key);
@@ -311,7 +309,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   createDirectory(_uri: vscode.Uri): void {
     throw vscode.FileSystemError.NoPermissions(
-      vscode.l10n.t("Folders are created by uploading into the folder path"),
+      t("Folders are created by uploading into the folder path"),
     );
   }
 
@@ -321,7 +319,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     _options: { overwrite: boolean },
   ): void {
     throw vscode.FileSystemError.NoPermissions(
-      vscode.l10n.t("Renaming is not supported by Cube OSS"),
+      t("Renaming is not supported by Cube OSS"),
     );
   }
   // #endregion

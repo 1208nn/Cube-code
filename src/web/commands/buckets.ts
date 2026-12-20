@@ -1,12 +1,15 @@
 import * as vscode from "vscode";
 import {
   getDefaultBucketRef,
+  setContext,
   setDefaultBucketRef,
   setShowAllBuckets,
 } from "../state";
 import type { BucketRef } from "../types";
 import type { CubeNode } from "../tree";
 import type { CommandContext } from "./shared";
+
+const { t } = vscode.l10n;
 
 export function registerBucketCommands(
   ctx: CommandContext,
@@ -15,12 +18,20 @@ export function registerBucketCommands(
 
   const setShowAll = (show: boolean): void => {
     setShowAllBuckets(show);
-    void vscode.commands.executeCommand(
-      "setContext",
-      "cube-oss.showAllBuckets",
-      show,
-    );
+    setContext("cube-oss.showAllBuckets", show);
     tree.refresh();
+  };
+
+  const setDefault = async (ref: BucketRef | undefined): Promise<void> => {
+    await setDefaultBucketRef(ref);
+    await vscode.window.showInformationMessage(
+      ref
+        ? t(
+            "Cube: {0} set as the default bucket for this workspace.",
+            ref.bucket,
+          )
+        : t("Cube: Default bucket cleared for this workspace."),
+    );
   };
 
   return [
@@ -36,7 +47,7 @@ export function registerBucketCommands(
               label: bucket,
               description:
                 currentRef?.backendId === b.id && currentRef.bucket === bucket
-                  ? vscode.l10n.t("Current default")
+                  ? t("Current default")
                   : multi
                     ? b.name
                     : undefined,
@@ -47,30 +58,17 @@ export function registerBucketCommands(
         }
       if (current)
         items.push({
-          label: vscode.l10n.t("Clear default bucket"),
+          label: t("Clear default bucket"),
           description: current.bucket,
         });
       const pick = await vscode.window.showQuickPick(items, {
-        title: vscode.l10n.t("Cube: Set the default bucket for this workspace"),
+        title: t("Cube: Set the default bucket for this workspace"),
       });
       if (!pick) return;
-      await setDefaultBucketRef(pick.ref);
-      await vscode.window.showInformationMessage(
-        pick.ref
-          ? vscode.l10n.t(
-              "Cube: {0} set as the default bucket for this workspace.",
-              pick.ref.bucket,
-            )
-          : vscode.l10n.t("Cube: Default bucket cleared for this workspace."),
-      );
+      await setDefault(pick.ref);
     }),
 
-    reg("cube.clearDefaultBucket", async () => {
-      await setDefaultBucketRef(undefined);
-      await vscode.window.showInformationMessage(
-        vscode.l10n.t("Cube: Default bucket cleared for this workspace."),
-      );
-    }),
+    reg("cube.clearDefaultBucket", () => setDefault(undefined)),
 
     reg("cube.setBucketAsDefault", async (node?: CubeNode) => {
       if (node?.kind !== "bucket") return;
@@ -78,13 +76,7 @@ export function registerBucketCommands(
         .list()
         .find((b) => b.id === node.backendId)?.name;
       if (!backend) return;
-      await setDefaultBucketRef({ backend, bucket: node.bucket });
-      await vscode.window.showInformationMessage(
-        vscode.l10n.t(
-          "Cube: {0} set as the default bucket for this workspace.",
-          node.bucket,
-        ),
-      );
+      await setDefault({ backend, bucket: node.bucket });
     }),
 
     // Session-only toggle: the flag resets on reload, and the menu swaps
