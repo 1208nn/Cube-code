@@ -207,8 +207,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       });
   }
 
-  // The failed save resolved (document no longer dirty), so retry reuses the
-  // stored draft instead of a no-op Ctrl+S.
+  // Once the failed save resolves, VS Code marks the document clean and
+  // Ctrl+S becomes a no-op — the Retry button re-flushes the stored draft.
   private reportSaveFailure(
     uri: vscode.Uri,
     entry: SaveEntry,

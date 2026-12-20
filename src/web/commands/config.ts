@@ -65,6 +65,15 @@ export function registerConfigCommands(
       ? registry.list().find((b) => b.id === node.backendId)
       : await pickBackend();
 
+  // No backend yet: the add flow asks for URL and key in one go.
+  const pickBackendOrAdd = async (pick = pickBackend) => {
+    if (!registry.list().length) {
+      await vscode.commands.executeCommand("cube.addBackend");
+      return undefined;
+    }
+    return pick();
+  };
+
   const askApiKey = (name: string) =>
     vscode.window.showInputBox({
       title: vscode.l10n.t("Cube: Set API Key"),
@@ -129,10 +138,7 @@ export function registerConfigCommands(
 
   return [
     reg("cube.setApiKey", async () => {
-      // No backend yet: the add flow asks for URL and key in one go.
-      if (!registry.list().length)
-        return vscode.commands.executeCommand("cube.addBackend");
-      const backend = await pickBackend();
+      const backend = await pickBackendOrAdd();
       if (!backend) return;
       if (backend.type === "s3") {
         const creds = await askS3Credentials(backend.name);
@@ -155,10 +161,7 @@ export function registerConfigCommands(
     }),
 
     reg("cube.setApiUrl", async () => {
-      // No backend yet: the add flow asks for URL and key in one go.
-      if (!registry.list().length)
-        return vscode.commands.executeCommand("cube.addBackend");
-      const backend = await pickBackend();
+      const backend = await pickBackendOrAdd();
       if (!backend) return;
       const url = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: Set API URL"),
@@ -181,9 +184,7 @@ export function registerConfigCommands(
     }),
 
     reg("cube.setCdnUrl", async (node?: CubeNode) => {
-      if (!registry.list().length)
-        return vscode.commands.executeCommand("cube.addBackend");
-      const backend = await pickBackendTarget(node);
+      const backend = await pickBackendOrAdd(() => pickBackendTarget(node));
       if (!backend) return;
       // Public S3 URLs are always path-style off the endpoint; no CDN slot.
       if (backend.type === "s3") {

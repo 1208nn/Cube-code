@@ -6,7 +6,7 @@ import {
   withFileProgress,
   withTransfer,
 } from "./util";
-import type { CubeTreeProvider } from "./tree";
+import type { CubeTreeProvider } from "./tree/provider";
 
 export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
