@@ -106,8 +106,6 @@ export function registerAiTools(deps: {
     }
   };
 
-  // Shared registration: message (static or per-input) plus the tool body;
-  // withBackend supplies lookup and error wording for every tool.
   const register = <I extends BackendInput>(
     name: string,
     message: string | ((input: I) => string),

@@ -44,7 +44,6 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
     );
   };
 
-  // Most file commands act on the selected files.
   const onFiles = (
     name: string,
     fn: (targets: Extract<CubeNode, { kind: "file" }>[]) => Promise<void>,
