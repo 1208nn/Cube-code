@@ -17,7 +17,11 @@
 
 🎉 现已支持 S3 兼容后端（MinIO、Cloudflare R2、阿里云 OSS 等）。
 
-**纯 Web 扩展**——桌面版 VS Code、vscode.dev 与 GitHub Codespaces 均可使用。
+## 亮点
+
+- **纯 Web 扩展**——桌面版 VS Code、vscode.dev 与 GitHub Codespaces 均可使用。
+- **AI 就绪**——内置语言模型工具，Copilot Chat 等 AI 助手可直接列出、上传、读取与删除 OSS 文件。
+- **S3 支持**——无需 SDK，直接在浏览器中使用 AWS Signature V4 签名访问 S3 API。
 
 ## 功能
 
