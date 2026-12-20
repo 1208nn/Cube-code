@@ -5,6 +5,8 @@
   "config.api.url.deprecated": "后端现于 cube-oss.backend.entries 中配置。",
   "config.backend.entries": "你连接的 Cube OSS 后端，每项包含名称和 API 地址。通过[添加后端](command:cube.addBackend)命令管理。在此直接修改地址后，需重新输入该后端的 API Key。",
   "config.backend.cdn": "各后端的 CDN 地址（以后端 URL 为键）。文件经由与 API 地址不同域名的 CDN 提供访问时，用于生成公开文件地址。建议通过[设置 CDN 地址](command:cube.setCdnUrl)命令配置。",
+  "config.backend.types": "以后端 URL 为键的后端类型：`cube`（Cube-go 后端，默认值）或 `s3`（任意 S3 兼容端点，如 MinIO、Cloudflare R2、OSS）。建议通过[添加后端](command:cube.addBackend)命令配置。",
+  "config.backend.regions": "S3 兼容后端的 SigV4 签名区域（以后端 URL 为键，S3 兼容服务常用 `us-east-1`）。对 Cube 后端无效。建议通过[添加后端](command:cube.addBackend)命令配置。",
   "config.default.backend": "默认 bucket 所在的后端，留空则使用第一个后端。",
   "config.default.bucket": "当前工作区的默认 bucket。设置后，视图仅显示该 bucket；上传时不指定位置，文件也会传到这里。建议通过[设为工作区默认 Bucket](command:cube.setDefaultBucket)命令设置。",
   "config.download.directory": "默认下载目录。",

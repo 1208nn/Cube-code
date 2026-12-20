@@ -37,10 +37,10 @@ export function createContext(deps: CommandDeps): CommandContext {
       } catch (e) {
         if (e instanceof AuthError || e instanceof ConfigError) {
           const auth = e instanceof AuthError;
+          // The default AuthError message renders unchanged; S3 carries its
+          // own wording (access keys instead of API key).
           const pick = await vscode.window.showErrorMessage(
-            auth
-              ? vscode.l10n.t("Cube: Invalid or missing API key.")
-              : vscode.l10n.t("Cube: {0}", e.message),
+            vscode.l10n.t("Cube: {0}", e.message),
             auth ? vscode.l10n.t("Set API Key") : vscode.l10n.t("Set API URL"),
           );
           if (pick)

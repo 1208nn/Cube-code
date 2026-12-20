@@ -62,12 +62,23 @@ interface RefPrefix {
 }
 
 // E.g. "...files/photos/a%20b/im" -> bucket "photos", dir "a b", partial "im".
-function refPrefix(lineText: string): RefPrefix | undefined {
-  const idx = lineText.lastIndexOf("files/");
-  if (idx === -1) return undefined;
-  // Require "/" or line start before "files/" so "profiles/" doesn't trigger.
-  if (idx > 0 && lineText[idx - 1] !== "/") return undefined;
-  const rest = lineText.slice(idx + "files/".length);
+// Exported for unit tests. The split point comes from the matcher's prefix,
+// so Cube's `files/` and S3's endpoint-less path need no separate parsing.
+export function refPrefix(
+  lineText: string,
+  matchers: RefMatcher[],
+): RefPrefix | undefined {
+  // The matcher prefix ending nearest the cursor names the ref being typed.
+  let best: { prefix: string; end: number } | undefined;
+  for (const m of matchers) {
+    if (!m.prefix) continue;
+    const at = lineText.lastIndexOf(m.prefix);
+    if (at === -1) continue;
+    const end = at + m.prefix.length;
+    if (!best || end > best.end) best = { prefix: m.prefix, end };
+  }
+  if (!best) return undefined;
+  const rest = lineText.slice(best.end);
   if (/[\s"'()<>]/.test(rest)) return undefined;
   const slash = rest.indexOf("/");
   if (slash === -1) return { bucket: "", dir: "", partial: rest };
@@ -154,13 +165,14 @@ export function registerProviders(
           const lineText = document.getText(
             new vscode.Range(lineStart, position),
           );
-          const parsed = refPrefix(lineText);
+          const matchers = getMatchers(deps);
+          const parsed = refPrefix(lineText, matchers);
           if (!parsed) return undefined;
           let results: { name: string; isDir: boolean }[] = [];
           if (parsed.bucket) {
             // The ref nearest the cursor names its backend; ownerless
             // (custom pattern) refs try each backend.
-            const refs = extractRefs(lineText, getMatchers(deps));
+            const refs = extractRefs(lineText, matchers);
             const backendId = refs[refs.length - 1]?.backendId;
             const candidates = backendId
               ? [backendId]

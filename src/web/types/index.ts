@@ -9,10 +9,15 @@ export interface FileMeta {
   object_key: string;
 }
 
+export type BackendType = "cube" | "s3";
+
 export interface BackendConfig {
   id: string;
   name: string;
   url: string;
+  type: BackendType;
+  /** S3-compatible endpoints only: SigV4 signing region. */
+  region?: string;
   /** CDN origin for public file URLs; differs from `url` only by domain. */
   cdn?: string;
 }

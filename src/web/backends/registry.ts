@@ -1,6 +1,13 @@
 import type * as vscode from "vscode";
-import type { BackendConfig, BucketRef, StorageBackend } from "../types";
+import type {
+  BackendConfig,
+  BackendType,
+  BucketRef,
+  StorageBackend,
+} from "../types";
 import { CubeClient } from "./cube";
+import { S3Client } from "./s3";
+import type { S3Credentials } from "./sigv4";
 import {
   apiKeySecret,
   backendIdFromUrl,
@@ -8,10 +15,11 @@ import {
   getBackends,
   getDefaultBackend,
   hasSettingValue,
+  s3CredentialsSecret,
   updateSetting,
 } from "../state";
 
-/** Hands out a client per backend; clients read url/key via closures. */
+/** Hands out a client per backend; clients read config and credentials via closures. */
 export class BackendRegistry {
   constructor(private readonly secrets: vscode.SecretStorage) {}
 
@@ -42,14 +50,40 @@ export class BackendRegistry {
   }
 
   async hasApiKey(): Promise<boolean> {
+    return this.anySecret(apiKeySecret);
+  }
+
+  async hasS3Credentials(): Promise<boolean> {
+    return this.anySecret(s3CredentialsSecret);
+  }
+
+  async setS3Credentials(id: string, creds: S3Credentials): Promise<void> {
+    await this.secrets.store(s3CredentialsSecret(id), JSON.stringify(creds));
+  }
+
+  async clearS3Credentials(id: string): Promise<void> {
+    await this.secrets.delete(s3CredentialsSecret(id));
+  }
+
+  private async anySecret(keyOf: (id: string) => string): Promise<boolean> {
     for (const b of this.list())
-      if ((await this.secrets.get(apiKeySecret(b.id))) !== undefined)
-        return true;
+      if ((await this.secrets.get(keyOf(b.id))) !== undefined) return true;
     return false;
   }
 
+  private async readS3Credentials(
+    id: string,
+  ): Promise<S3Credentials | undefined> {
+    const raw = await this.secrets.get(s3CredentialsSecret(id));
+    return raw ? (JSON.parse(raw) as S3Credentials) : undefined;
+  }
+
   /** Name is derived from the URL; duplicates get a numeric suffix. */
-  async addBackend(url: string): Promise<BackendConfig> {
+  async addBackend(
+    url: string,
+    type: BackendType = "cube",
+    region?: string,
+  ): Promise<BackendConfig> {
     const trimmed = url.trim();
     const taken = new Set(this.list().map((b) => b.name));
     const base = backendNameFromUrl(trimmed);
@@ -59,7 +93,9 @@ export class BackendRegistry {
       id: backendIdFromUrl(trimmed),
       name,
       url: trimmed,
+      type,
     };
+    if (type === "s3" && region) backend.region = region;
     await this.write([...this.list(), backend]);
     return backend;
   }
@@ -70,18 +106,21 @@ export class BackendRegistry {
     await this.write(
       this.list().map((b) => (b.id === id ? { ...b, url: trimmed } : b)),
     );
-    if (next !== id) {
-      const secret = await this.secrets.get(apiKeySecret(id));
-      if (secret !== undefined) {
-        await this.secrets.store(apiKeySecret(next), secret);
-        await this.secrets.delete(apiKeySecret(id));
+    if (next !== id)
+      // Both credential kinds follow the backend across its id change.
+      for (const keyOf of [apiKeySecret, s3CredentialsSecret]) {
+        const secret = await this.secrets.get(keyOf(id));
+        if (secret !== undefined) {
+          await this.secrets.store(keyOf(next), secret);
+          await this.secrets.delete(keyOf(id));
+        }
       }
-    }
   }
 
   async removeBackend(id: string): Promise<void> {
     await this.write(this.list().filter((b) => b.id !== id));
-    await this.secrets.delete(apiKeySecret(id));
+    for (const keyOf of [apiKeySecret, s3CredentialsSecret])
+      await this.secrets.delete(keyOf(id));
   }
 
   async renameBackend(id: string, name: string): Promise<void> {
@@ -110,7 +149,14 @@ export class BackendRegistry {
     return backend && { backendId: backend.id, bucket: ref.bucket };
   }
 
-  private client(id: string): CubeClient {
+  private client(id: string): StorageBackend {
+    const backend = this.list().find((b) => b.id === id);
+    if (backend?.type === "s3")
+      return new S3Client(
+        () => this.list().find((b) => b.id === id),
+        async () => this.readS3Credentials(id),
+        id,
+      );
     return new CubeClient(
       () => this.list().find((b) => b.id === id),
       async () => this.secrets.get(apiKeySecret(id)),
@@ -130,5 +176,13 @@ export class BackendRegistry {
     // Don't seed an empty map for users who never touch the CDN.
     if (Object.keys(cdn).length || hasSettingValue("backend.cdn"))
       await updateSetting("backend.cdn", cdn);
+    const types = Object.fromEntries(backends.map((b) => [b.url, b.type]));
+    if (Object.keys(types).length || hasSettingValue("backend.types"))
+      await updateSetting("backend.types", types);
+    const regions = Object.fromEntries(
+      backends.filter((b) => b.region).map((b) => [b.url, b.region!]),
+    );
+    if (Object.keys(regions).length || hasSettingValue("backend.regions"))
+      await updateSetting("backend.regions", regions);
   }
 }

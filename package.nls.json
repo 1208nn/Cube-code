@@ -5,6 +5,8 @@
   "config.api.url.deprecated": "Backends are configured in cube-oss.backend.entries now.",
   "config.backend.entries": "The Cube OSS backends you connect to, each with a name and an API URL. Manage them with the [Add Backend](command:cube.addBackend) command. If you edit a URL here, you'll need to enter that backend's API key again.",
   "config.backend.cdn": "CDN URL per backend (keyed by backend URL), used for public file URLs when the files are served through a CDN whose domain differs from the API URL. Best set with the [Set CDN URL](command:cube.setCdnUrl) command.",
+  "config.backend.types": "Backend type per backend URL: `cube` (a Cube-go backend, the default) or `s3` for any S3-compatible endpoint (MinIO, Cloudflare R2, OSS). Best set with the [Add Backend](command:cube.addBackend) command.",
+  "config.backend.regions": "SigV4 signing region per S3-compatible backend URL (S3-compatible services commonly use `us-east-1`). Ignored by Cube backends. Best set with the [Add Backend](command:cube.addBackend) command.",
   "config.default.backend": "The backend that hosts the default bucket. Leave empty to use the first one.",
   "config.default.bucket": "Default bucket for this workspace. When set, the view shows only this bucket, and uploads that don't target a location in the view go here. Best set with the [Set as Workspace Default Bucket](command:cube.setDefaultBucket) command.",
   "config.download.directory": "Default download directory.",

@@ -20,10 +20,12 @@ export async function activate(
       "cube-oss.hasBackend",
       registry.list().length > 0,
     );
+    // "hasApiKey" reads "has any credentials at all": either kind unlocks
+    // the same welcome step, so S3-only users must count too.
     await vscode.commands.executeCommand(
       "setContext",
       "cube-oss.hasApiKey",
-      await registry.hasApiKey(),
+      (await registry.hasApiKey()) || (await registry.hasS3Credentials()),
     );
   };
   await syncContext();
@@ -58,9 +60,14 @@ export async function activate(
       },
     }),
     context.secrets.onDidChange((e) => {
-      // Only our own keys ("cube.apiKey" legacy and "cube.apiKey.<id>");
-      // other extensions' secrets must not refresh the tree.
-      if (!e.key.startsWith("cube.apiKey")) return;
+      // Only our own keys ("cube.apiKey" legacy and per-backend, plus
+      // "backend.credentials.<id>" for S3); other extensions' secrets must
+      // not refresh the tree.
+      if (
+        !e.key.startsWith("cube.apiKey") &&
+        !e.key.startsWith("backend.credentials.")
+      )
+        return;
       void syncContext();
       tree.refresh();
     }),

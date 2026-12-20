@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import { isAbortError } from "../util";
 import type { FileMeta, StorageBackend } from "../types";
 import type {
   BucketListResp,
@@ -12,8 +11,7 @@ import type {
 } from "../types/cube";
 import { ApiCode } from "../types/cube";
 import { ApiError, AuthError, ConfigError } from "./errors";
-
-const abortError = () => new DOMException("Aborted", "AbortError");
+import { networkFetch, readBody, requestXhr } from "./http";
 
 const toForm = (body: object): FormData => {
   const form = new FormData();
@@ -47,56 +45,6 @@ export class CubeClient implements StorageBackend {
     return this.normalized(backend?.cdn ?? backend?.url);
   }
 
-  // XHR is the only browser API that reports upload progress; fetch cannot.
-  private requestXhr(
-    url: URL,
-    init: RequestInit | undefined,
-    headers: Headers,
-    signal: AbortSignal | undefined,
-    onProgress: (loaded: number, total: number) => void,
-  ): Promise<Response> {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      // Stall watchdog instead of a hard total timeout: slow-but-flowing
-      // uploads survive, a connection that stops sending bytes doesn't.
-      const STALL_MS = 60_000;
-      let watchdog: ReturnType<typeof setTimeout> | undefined;
-      let stalled = false;
-      const arm = () => {
-        clearTimeout(watchdog);
-        watchdog = setTimeout(() => {
-          stalled = true;
-          xhr.abort();
-        }, STALL_MS);
-      };
-      xhr.open(init?.method ?? "POST", url.toString());
-      headers.forEach((value, name) => xhr.setRequestHeader(name, value));
-      if (signal?.aborted) return reject(abortError());
-      arm();
-      xhr.upload.onprogress = (e) => {
-        arm();
-        if (e.lengthComputable) onProgress(e.loaded, e.total);
-      };
-      xhr.upload.onloadend = () => arm();
-      const onAbort = () => xhr.abort();
-      xhr.onloadend = () => {
-        signal?.removeEventListener("abort", onAbort);
-        clearTimeout(watchdog);
-      };
-      if (signal) signal.addEventListener("abort", onAbort, { once: true });
-      // The watchdog aborts through the same path as user cancellation,
-      // but must surface as a plain failure, not a cancel.
-      xhr.onabort = () =>
-        reject(stalled ? new Error("Request timed out") : abortError());
-      xhr.onerror = () => reject(new Error("Network error"));
-      xhr.onload = () => {
-        if (!xhr.status) return reject(new Error("Network error"));
-        resolve(new Response(xhr.responseText || null, { status: xhr.status }));
-      };
-      xhr.send((init?.body ?? null) as XMLHttpRequestBodyInit | null);
-    });
-  }
-
   private async request<T>(
     path: string,
     init?: RequestInit,
@@ -109,20 +57,9 @@ export class CubeClient implements StorageBackend {
     const url = new URL(path, this.baseUrl());
     const headers = new Headers(init?.headers);
     headers.set("Key", key);
-    let resp: Response;
-    try {
-      resp = onUploadProgress
-        ? await this.requestXhr(url, init, headers, signal, onUploadProgress)
-        : await fetch(url, { ...init, headers, signal });
-    } catch (e) {
-      if (isAbortError(e)) throw e;
-      throw new Error(
-        vscode.l10n.t(
-          "Network error: {0}",
-          e instanceof Error ? e.message : String(e),
-        ),
-      );
-    }
+    const resp = onUploadProgress
+      ? await requestXhr(url, init, headers, signal, onUploadProgress)
+      : await networkFetch(url, { ...init, headers, signal }, false);
     let wrap: CommonRespWrap<T> | undefined;
     try {
       wrap = JSON.parse(await resp.text()) as CommonRespWrap<T>;
@@ -207,60 +144,12 @@ export class CubeClient implements StorageBackend {
     limitBytes?: number,
   ): Promise<{ bytes: Uint8Array; truncated: boolean }> {
     const url = this.fileUrl(bucket, objectKey);
-    let resp: Response;
-    try {
-      resp = await fetch(url, { signal });
-    } catch (e) {
-      if (isAbortError(e)) throw e;
-      throw new Error(
-        vscode.l10n.t(
-          "Network error while downloading: {0}",
-          e instanceof Error ? e.message : String(e),
-        ),
-      );
-    }
+    const resp = await networkFetch(url, { signal }, true);
     if (!resp.ok)
       throw new ApiError(
         vscode.l10n.t("Download failed (HTTP {0})", resp.status),
         resp.status,
       );
-
-    // Stream when progress is wanted or the read is capped; arrayBuffer would
-    // load the whole file into memory before the limit is applied.
-    if (!resp.body || (!onProgress && limitBytes === undefined)) {
-      const buf = new Uint8Array(await resp.arrayBuffer());
-      const truncated = limitBytes !== undefined && buf.length > limitBytes;
-      return { bytes: truncated ? buf.slice(0, limitBytes) : buf, truncated };
-    }
-
-    // total 0 = unknown size; onProgress still reports received bytes.
-    const total = Number(resp.headers.get("content-length")) || fallbackTotal;
-    const reader = resp.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let loaded = 0;
-    let truncated = false;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      loaded += value.byteLength;
-      onProgress?.(loaded, total);
-      // A chunk that crosses the cap proves the body has more; a chunk that
-      // ends exactly on it must not — keep reading for the done verdict.
-      if (limitBytes !== undefined && loaded > limitBytes) {
-        truncated = true;
-        break;
-      }
-    }
-    if (truncated) await reader.cancel().catch(() => {});
-    const bytes = new Uint8Array(truncated ? limitBytes! : loaded);
-    let offset = 0;
-    for (const chunk of chunks) {
-      if (offset >= bytes.length) break;
-      const part = chunk.subarray(0, bytes.length - offset);
-      bytes.set(part, offset);
-      offset += part.byteLength;
-    }
-    return { bytes, truncated };
+    return readBody(resp, onProgress, fallbackTotal, limitBytes);
   }
 }

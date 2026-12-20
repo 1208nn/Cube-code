@@ -215,6 +215,26 @@
             "default": {},
             "markdownDescription": "%config.backend.cdn%"
           },
+          "cube-oss.backend.types": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "cube",
+                "s3"
+              ]
+            },
+            "default": {},
+            "markdownDescription": "%config.backend.types%"
+          },
+          "cube-oss.backend.regions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "markdownDescription": "%config.backend.regions%"
+          },
           "cube-oss.default.backend": {
             "type": "string",
             "default": "",
