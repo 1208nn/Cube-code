@@ -13,11 +13,27 @@
 [![TypeScript](https://jxh.shhy.in/badge/TypeScript-6.0-3178C6?logo=typescript)](https://www.typescriptlang.org)
 [![License](https://jxh.shhy.in/badge/license-GPL--3.0--or--later-green)](LICENSE)
 
-在 Visual Studio Code 中管理 Cube OSS：树形浏览 Bucket 与文件，上传、下载、重命名、删除，在代码里补全和预览 OSS 文件引用——这些操作也可以交给 AI 助手完成。
+在 Visual Studio Code 中管理 Cube OSS：以树形结构浏览 Bucket 与文件，完成上传、下载、重命名、删除，并在代码中补全、预览文件引用——这些操作也可以交给 AI 助手完成。
 
 🎉 现已支持 S3 兼容后端（MinIO、Cloudflare R2、阿里云 OSS 等）。
 
-## 亮点
+## 关于 Cube
+
+**Cube（精弘存储立方）** 是精弘的对象存储服务，后端为 Go 实现的 [Cube-Go](https://github.com/zjutjh/Cube-Go)。它以 Bucket 与对象键（ObjectKey）组织文件：Bucket 可挂接本地目录或 S3 兼容存储，文件通过 `/files/:bucket/:key` 公开分发，并支持图片转 WebP、缩略图与直传凭证等能力。
+
+**cube-oss-code** 是 Cube 的 VS Code 扩展，可在编辑器中直接浏览与管理 Cube 上的 Bucket 和文件（上传、下载、重命名、删除），并在代码中补全与预览文件引用。它是纯 Web 扩展，同时也支持接入 S3 兼容存储（MinIO、Cloudflare R2、阿里云 OSS 等）。
+
+## Cube-Go 亮点
+
+后端 [Cube-Go](https://github.com/zjutjh/Cube-Go) 用 Go + Gin 实现，单二进制部署，配置集中在 YAML：
+
+- **统一存储抽象**：本地目录与 S3 兼容存储共用同一套接口，Bucket 的底层存储可随时切换，业务代码无需改动。
+- **多 S3 连接**：可配置多个 S3 端点，适配 MinIO、Cloudflare R2、阿里云 OSS 等。
+- **图片处理**：上传可选转 WebP，自动生成带缓存的缩略图（限制长边、去 alpha 白底）。
+- **安全直传**：管理接口用 adminKey 鉴权；前端直传使用 5 分钟有效的 JWT，凭证限定 bucket、路径与文件名，密钥不暴露给浏览器。
+- **健壮性**：对象键规范化防路径穿越、本地存储锁定根目录、上传大小限制、条件请求防并发覆盖。
+
+## 扩展亮点
 
 - **纯 Web 扩展**——桌面版 VS Code、vscode.dev 与 GitHub Codespaces 均可使用。
 - **AI 就绪**——内置语言模型工具，Copilot Chat 等 AI 助手可直接列出、上传、读取与删除 OSS 文件。
@@ -43,7 +59,7 @@
 
 ## 快速开始
 
-1. 在 VS Code 扩展市场安装 **Cube OSS Storage**（`Shy.cube-oss`）。
+1. 在 VS Code 扩展市场安装 **Jinghong Cube OSS**（`Shy.cube-oss`）。
 2. 打开 Cube OSS 视图，点击欢迎页的**添加后端（Add Backend）**，填写名称与后端地址，并按提示设置 API Key。
 3. 点击刷新，即可看到 Bucket 列表。
 
