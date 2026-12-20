@@ -195,7 +195,7 @@ export function registerConfigCommands(
       const cdn = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: Set CDN URL"),
         prompt: vscode.l10n.t(
-          "CDN URL for {0}, e.g. https://cdn.example.com; leave empty to disable. Only the domain differs from the backend URL.",
+          "CDN URL for {0}, e.g. https://cdn.example.com; leave empty to disable",
           backend.name,
         ),
         value: backend.cdn ?? "",
@@ -215,15 +215,13 @@ export function registerConfigCommands(
         [
           {
             label: vscode.l10n.t("Cube OSS"),
-            detail: vscode.l10n.t(
-              "Cube-go backend with API key authentication",
-            ),
+            detail: vscode.l10n.t("Uses API key authentication"),
             value: "cube" as const,
           },
           {
             label: vscode.l10n.t("S3-compatible"),
             detail: vscode.l10n.t(
-              "Any S3-compatible endpoint (MinIO, Cloudflare R2, OSS) with SigV4 authentication",
+              "Any S3-compatible endpoint (MinIO, Cloudflare R2, OSS)",
             ),
             value: "s3" as const,
           },
@@ -260,9 +258,7 @@ export function registerConfigCommands(
       if (!url?.trim()) return;
       const region = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: Add Backend"),
-        prompt: vscode.l10n.t(
-          "S3 region, e.g. us-east-1 (S3-compatible services commonly use us-east-1)",
-        ),
+        prompt: vscode.l10n.t("S3 region, e.g. us-east-1"),
         value: "us-east-1",
         validateInput: (v) =>
           v.trim() ? undefined : vscode.l10n.t("Region cannot be empty"),

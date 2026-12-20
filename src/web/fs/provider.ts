@@ -191,22 +191,43 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { key } = this.parse(uri);
     if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    const pendingKey = uri.toString();
-    const entry = this.entry(pendingKey);
+    const entry = this.entry(uri.toString());
     entry.draft = content;
+    this.flush(uri, entry);
+  }
+
+  // One flush loop per uri; concurrent saves just replace the draft.
+  private flush(uri: vscode.Uri, entry: SaveEntry): void {
     if (entry.loop) return;
     entry.loop = this.flushPending(uri, entry)
-      .catch((e: unknown) => {
-        void vscode.window.showErrorMessage(
-          vscode.l10n.t(
-            "Cube: {0} Changes are still staged; edit and save again to retry.",
-            e instanceof Error ? e.message : String(e),
-          ),
-        );
-      })
+      .catch((e: unknown) => this.reportSaveFailure(uri, entry, e))
       .finally(() => {
         entry.loop = undefined;
-        if (!entry.draft) this.saves.delete(pendingKey);
+        if (!entry.draft) this.saves.delete(uri.toString());
+      });
+  }
+
+  // The failed save resolved (document no longer dirty), so retry reuses the
+  // stored draft instead of a no-op Ctrl+S.
+  private reportSaveFailure(
+    uri: vscode.Uri,
+    entry: SaveEntry,
+    e: unknown,
+  ): void {
+    const retry = vscode.l10n.t("Retry");
+    void vscode.window
+      .showErrorMessage(
+        vscode.l10n.t(
+          "Cube: {0} Changes remain in the editor.",
+          e instanceof Error ? e.message : String(e),
+        ),
+        retry,
+      )
+      .then((choice) => {
+        // An entry no longer in the map means the editor was closed and its
+        // draft dropped; retrying it would clobber the uri's active entry.
+        if (choice === retry && this.saves.get(uri.toString()) === entry)
+          this.flush(uri, entry);
       });
   }
 
@@ -246,7 +267,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
         if (choice !== overwriteLabel) {
           await vscode.window.showInformationMessage(
             vscode.l10n.t(
-              "Cube: Overwrite cancelled; changes are still staged.",
+              "Cube: Overwrite cancelled; changes remain in the editor.",
             ),
           );
           return;
@@ -290,9 +311,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   createDirectory(_uri: vscode.Uri): void {
     throw vscode.FileSystemError.NoPermissions(
-      vscode.l10n.t(
-        "Folders are created implicitly by the upload location; upload a file into a new folder path instead",
-      ),
+      vscode.l10n.t("Folders are created by uploading into the folder path"),
     );
   }
 

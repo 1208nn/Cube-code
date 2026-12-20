@@ -78,7 +78,7 @@ export function registerUploadCommands(
       const name = await vscode.window.showInputBox({
         title: vscode.l10n.t("Cube: New Folder"),
         prompt: vscode.l10n.t(
-          "Create a folder under {0} (folders are created with the uploaded files)",
+          "Create a folder under {0} (created with the uploaded files)",
           `${bucket}/${base ? `${base}/` : ""}`,
         ),
         validateInput: (v) => {

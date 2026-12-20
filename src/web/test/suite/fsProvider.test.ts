@@ -52,6 +52,38 @@ suite("CubeFileSystemProvider save", () => {
     };
   };
 
+  // Stubs the editor-close event; `close()` fires the captured listener.
+  const stubClose = () => {
+    const ws = vscode.workspace as {
+      onDidCloseTextDocument: (
+        listener: (d: { uri: vscode.Uri }) => unknown,
+      ) => vscode.Disposable;
+    };
+    const original = ws.onDidCloseTextDocument;
+    let close: (d: { uri: vscode.Uri }) => void = () => {};
+    ws.onDidCloseTextDocument = (listener) => {
+      close = listener;
+      return new vscode.Disposable(() => {});
+    };
+    return {
+      close: (d: { uri: vscode.Uri }) => close(d),
+      restore: () => (ws.onDidCloseTextDocument = original),
+    };
+  };
+
+  // Stubs the error dialog as a manually-resolved prompt (no immediate click).
+  const stubErrorDialog = () => {
+    const errorOrig = vscode.window.showErrorMessage;
+    let resolveError: (choice?: string) => void = () => {};
+    vscode.window.showErrorMessage = () =>
+      new Promise<string | undefined>((resolve) => (resolveError = resolve));
+    return {
+      retry: vscode.l10n.t("Retry"),
+      resolve: (choice?: string) => resolveError(choice),
+      restore: () => (vscode.window.showErrorMessage = errorOrig),
+    };
+  };
+
   const options = { create: true, overwrite: true };
 
   test("uploads the newest content when saves overlap", async () => {
@@ -81,30 +113,95 @@ suite("CubeFileSystemProvider save", () => {
       if (uploaded.length === 1)
         await new Promise<void>((resolve) => (release = resolve));
     };
-    const ws = vscode.workspace as {
-      onDidCloseTextDocument: (
-        listener: (d: { uri: vscode.Uri }) => unknown,
-      ) => vscode.Disposable;
-    };
-    const original = ws.onDidCloseTextDocument;
-    let close: (d: { uri: vscode.Uri }) => void = () => {};
-    ws.onDidCloseTextDocument = (listener) => {
-      close = listener;
-      return new vscode.Disposable(() => {});
-    };
+    const closeStub = stubClose();
     const uri = vscode.Uri.parse("cube://b/bucket/reopen.md");
 
     try {
       provider.register();
       await provider.writeFile(uri, new Uint8Array([1]), options);
-      close({ uri });
+      closeStub.close({ uri });
       await provider.writeFile(uri, new Uint8Array([2]), options);
       release();
       await tick();
       assert.deepStrictEqual(uploaded, [[1], [2]]);
     } finally {
-      ws.onDidCloseTextDocument = original;
+      closeStub.restore();
     }
+  });
+
+  test("a stale Retry must not resurrect a save dropped by editor close", async () => {
+    const errorDialog = stubErrorDialog();
+    const closeStub = stubClose();
+
+    const resolvers: Array<() => void> = [];
+    const landed: number[][] = [];
+    upload = async (_bucket, _location, _name, data) => {
+      uploaded.push([...data]);
+      if (uploaded.length === 1)
+        throw new ApiError("Request failed (code 500)", 500);
+      await new Promise<void>((resolve) =>
+        resolvers.push(() => {
+          landed.push([...data]);
+          resolve();
+        }),
+      );
+    };
+
+    const uri = vscode.Uri.parse("cube://b/bucket/stale-retry.md");
+    try {
+      provider.register();
+      await provider.writeFile(uri, new Uint8Array([1]), options);
+      await tick(10); // save fails, the error notification waits for a click
+
+      closeStub.close({ uri }); // editor closed: draft dropped, entry removed
+      await provider.writeFile(uri, new Uint8Array([2]), options);
+      await tick(10); // the reopened save's upload hangs
+
+      errorDialog.resolve(errorDialog.retry); // stale notification clicked
+      await tick(10);
+      await provider.writeFile(uri, new Uint8Array([3]), options);
+      await tick(10);
+
+      // The active loop must still own the uri: this save only replaces its
+      // draft, it must not start a second concurrent upload.
+      assert.deepStrictEqual(uploaded, [[1], [2]]);
+
+      while (resolvers.length) {
+        resolvers.pop()!();
+        await tick(10);
+      }
+      await tick(10);
+      // The last content to land remotely must be the last saved draft.
+      assert.deepStrictEqual(landed, [[2], [3]]);
+    } finally {
+      errorDialog.restore();
+      closeStub.restore();
+    }
+  });
+
+  test("retry uploads the stored draft with the same content", async () => {
+    const errorDialog = stubErrorDialog();
+
+    let attempts = 0;
+    upload = async (_bucket, _location, _name, data) => {
+      uploaded.push([...data]);
+      if (++attempts === 1)
+        throw new ApiError("Request failed (code 500)", 500);
+    };
+    const uri = vscode.Uri.parse("cube://b/bucket/retry.md");
+
+    try {
+      await provider.writeFile(uri, new Uint8Array([7]), options);
+      await tick(10); // save fails, the error notification waits for a click
+      assert.deepStrictEqual(uploaded, [[7]]);
+
+      errorDialog.resolve(errorDialog.retry);
+      await tick(10);
+    } finally {
+      errorDialog.restore();
+    }
+
+    assert.deepStrictEqual(uploaded, [[7], [7]]);
   });
 
   test("force overwrite deletes then re-uploads", async () => {
