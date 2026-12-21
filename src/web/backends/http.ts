@@ -1,6 +1,8 @@
 import * as vscode from "vscode";
 import { isAbortError } from "../util";
 
+const { t } = vscode.l10n;
+
 const abortError = () => new DOMException("Aborted", "AbortError");
 
 // One place for transport-error wording, shared by the fetch and XHR paths.
@@ -55,10 +57,10 @@ export function requestXhr(
     // The watchdog aborts through the same path as user cancellation,
     // but must surface as a plain failure, not a cancel.
     xhr.onabort = () =>
-      reject(stalled ? new Error("Request timed out") : abortError());
-    xhr.onerror = () => reject(new Error("Network error"));
+      reject(stalled ? new Error(t("Request timed out")) : abortError());
+    xhr.onerror = () => reject(new Error(t("The connection failed")));
     xhr.onload = () => {
-      if (!xhr.status) return reject(new Error("Network error"));
+      if (!xhr.status) return reject(new Error(t("The connection failed")));
       resolve(new Response(xhr.responseText || null, { status: xhr.status }));
     };
     xhr.send((init?.body ?? null) as XMLHttpRequestBodyInit | null);

@@ -73,6 +73,8 @@
   "Modified: {0}": "修改時間：{0}",
   "Network error while downloading: {0}": "下載時發生網路錯誤：{0}",
   "Network error: {0}": "網路錯誤：{0}",
+  "Request timed out": "請求逾時",
+  "The connection failed": "連線失敗",
   "No buckets found.": "找不到 bucket。",
   "No files in {0}.": "{0} 中沒有檔案。",
   "Open File": "開啟檔案",
