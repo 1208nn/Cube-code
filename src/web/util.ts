@@ -11,6 +11,10 @@ export const parentLocation = (key: string): string => {
   return idx === -1 ? "" : key.slice(0, idx);
 };
 
+/** Object key of `name` inside `location`; `name` itself at bucket root. */
+export const joinKey = (location: string, name: string): string =>
+  location ? `${location}/${name}` : name;
+
 /** Dir list cache key (tree + fs); backend id keeps same-named buckets apart. */
 export const dirCacheKey = (
   backendId: string,

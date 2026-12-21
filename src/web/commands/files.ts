@@ -3,6 +3,7 @@ import { nodeKey, nodeUri, type CubeNode } from "../tree";
 import {
   abortSignal,
   dirCacheKey,
+  joinKey,
   parentLocation,
   withFileProgress,
   withTransfer,
@@ -239,9 +240,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       const trimmedNewName = newName.trim();
 
       // The server rejects overwrites; confirm before the destructive delete.
-      const targetKey = location
-        ? `${location}/${trimmedNewName}`
-        : trimmedNewName;
+      const targetKey = joinKey(location, trimmedNewName);
       const siblings = await backend
         .listFiles(t.bucket, location)
         .catch(() => []);

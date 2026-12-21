@@ -33,6 +33,10 @@ export interface UploadForm {
   use_uuid?: "true" | "false";
 }
 
+export interface UploadResp {
+  object_key: string;
+}
+
 export interface DeleteForm {
   bucket: string;
   object_key: string;

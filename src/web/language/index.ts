@@ -73,7 +73,10 @@ export function registerLanguageFeatures(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration("cube-oss.references") ||
-        e.affectsConfiguration("cube-oss.backend.entries")
+        e.affectsConfiguration("cube-oss.backend.entries") ||
+        // cdn/type change the reference matchers (URL prefix, s3 flag).
+        e.affectsConfiguration("cube-oss.backend.cdn") ||
+        e.affectsConfiguration("cube-oss.backend.types")
       )
         // Every open document, not just the focused one: its diagnostics are
         // stale too and would only refresh on the next edit.

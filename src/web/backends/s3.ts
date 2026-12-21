@@ -4,6 +4,7 @@ import { ApiError, AuthError, ConfigError } from "./errors";
 import { networkFetch, readBody, requestXhr } from "./http";
 import type { S3Credentials } from "./sigv4";
 import { awsUriEncode, signRequest } from "./sigv4";
+import { joinKey } from "../util";
 
 const { t } = vscode.l10n;
 
@@ -224,11 +225,8 @@ export class S3Client implements StorageBackend {
     _opts: { convertWebp?: boolean; useUuid?: boolean } = {},
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
-  ): Promise<void> {
-    const url = this.objectUrl(
-      bucket,
-      location ? `${location}/${fileName}` : fileName,
-    );
+  ): Promise<string | undefined> {
+    const url = this.objectUrl(bucket, joinKey(location, fileName));
     const headers = await this.signed("PUT", url, data);
     const resp = await requestXhr(
       url,
@@ -238,6 +236,7 @@ export class S3Client implements StorageBackend {
       onProgress,
     );
     await this.assertOk(resp);
+    return undefined;
   }
 
   async delete(bucket: string, objectKey: string): Promise<void> {

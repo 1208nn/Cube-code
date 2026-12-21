@@ -10,7 +10,7 @@ const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const uploaded: number[][] = [];
 const deleted: string[] = [];
-let upload: StorageBackend["upload"] = async () => {};
+let upload: StorageBackend["upload"] = async () => undefined;
 let listFiles: StorageBackend["listFiles"] = async () => [];
 
 const backend = fakeBackend({

@@ -39,6 +39,8 @@ export interface StorageBackend {
   readonly id: string;
   listBuckets(): Promise<string[]>;
   listFiles(bucket: string, location: string): Promise<FileMeta[]>;
+  /** Final object key when the backend reports it (Cube may rename to
+   *  UUID/WebP), undefined otherwise (S3). */
   upload(
     bucket: string,
     location: string,
@@ -47,7 +49,7 @@ export interface StorageBackend {
     opts?: { convertWebp?: boolean; useUuid?: boolean },
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
-  ): Promise<void>;
+  ): Promise<string | undefined>;
   delete(bucket: string, objectKey: string): Promise<void>;
   /** Public (unauthenticated) file URL. */
   fileUrl(bucket: string, objectKey: string): string;

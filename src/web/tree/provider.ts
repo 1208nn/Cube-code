@@ -7,7 +7,7 @@ import {
   getDefaultBucketRef,
   shouldShowAllBuckets,
 } from "../state";
-import { DirListCache, dirCacheKey, formatBytes } from "../util";
+import { DirListCache, dirCacheKey, formatBytes, joinKey } from "../util";
 import type { CubeNode } from "./types";
 import { nodeKey, nodeUri } from "./types";
 
@@ -102,11 +102,10 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     meta: FileMeta,
   ): CubeNode {
     if (meta.type === "dir") {
-      const key = location ? `${location}/${meta.name}/` : `${meta.name}/`;
+      const key = joinKey(location, `${meta.name}/`);
       return { kind: "dir", backendId, bucket, key };
     }
-    const key =
-      meta.object_key || (location ? `${location}/${meta.name}` : meta.name);
+    const key = meta.object_key || joinKey(location, meta.name);
     return { kind: "file", backendId, bucket, key, meta };
   }
 

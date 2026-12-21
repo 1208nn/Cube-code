@@ -7,6 +7,7 @@ import type {
   FileListQuery,
   FileListResp,
   UploadForm,
+  UploadResp,
 } from "../types/cube";
 import { ApiCode } from "../types/cube";
 import { ApiError, AuthError, ConfigError } from "./errors";
@@ -95,7 +96,7 @@ export class CubeClient implements StorageBackend {
     opts: { convertWebp?: boolean; useUuid?: boolean } = {},
     onProgress?: (loaded: number, total: number) => void,
     signal?: AbortSignal,
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const body: UploadForm = {
       file: new File([data as BlobPart], fileName),
       bucket,
@@ -103,12 +104,13 @@ export class CubeClient implements StorageBackend {
       convert_webp: opts.convertWebp ? "true" : "false",
       use_uuid: opts.useUuid ? "true" : "false",
     };
-    await this.request(
+    const { object_key } = await this.request<UploadResp>(
       "api/upload",
       { method: "POST", body: toForm(body) },
       onProgress,
       signal,
     );
+    return object_key;
   }
 
   async delete(bucket: string, objectKey: string): Promise<void> {

@@ -70,7 +70,11 @@ export async function activate(
       tree.refresh();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("cube-oss.backend.entries")) {
+      if (
+        e.affectsConfiguration("cube-oss.backend.entries") ||
+        e.affectsConfiguration("cube-oss.backend.types") ||
+        e.affectsConfiguration("cube-oss.backend.regions")
+      ) {
         fsProvider.invalidateAll();
         void syncContext();
         tree.refresh();

@@ -29,7 +29,7 @@ export const fakeBackend = (
   id: "b",
   listBuckets: async () => [],
   listFiles: async () => [],
-  upload: async () => {},
+  upload: async () => undefined,
   delete: async () => {},
   fileUrl: () => "",
   thumbnailUrl: () => "",

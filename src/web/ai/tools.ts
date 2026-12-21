@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import type { FileMeta, Invalidate, StorageBackend } from "../types";
 import { AuthError, ConfigError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
-import { formatBytes, parentLocation } from "../util";
+import { formatBytes, joinKey, parentLocation } from "../util";
 import { getPrefs, webpConvertibleRegex } from "../upload";
 
 // #region Helpers
@@ -49,38 +49,6 @@ function formatMeta(meta: FileMeta): string {
   if (meta.last_modified) parts.push(meta.last_modified);
   if (meta.object_key) parts.push(meta.object_key);
   return parts.join("\t");
-}
-
-/**
- * Best-effort final object key after upload: the server may rename to UUID
- * or to .webp, so prefer a key that was not in `known` (the pre-upload
- * snapshot), then the predictable key.
- */
-async function findUploadedKey(
-  client: StorageBackend,
-  bucket: string,
-  location: string,
-  fileName: string,
-  known: ReadonlySet<string>,
-): Promise<string> {
-  const expected = location ? `${location}/${fileName}` : fileName;
-  try {
-    const fresh = (await client.listFiles(bucket, location)).filter(
-      (m) => m.type !== "dir" && !known.has(m.object_key),
-    );
-    const named = fresh.find(
-      (m) => m.object_key === expected || m.object_key.endsWith(`/${fileName}`),
-    );
-    if (named) return named.object_key;
-    const newest = fresh.reduce<FileMeta | undefined>(
-      (best, m) => (!best || m.last_modified > best.last_modified ? m : best),
-      undefined,
-    );
-    if (newest) return newest.object_key;
-  } catch {
-    // Fall through to the predictable key below.
-  }
-  return expected;
 }
 
 type ToolRun<I> = (
@@ -172,25 +140,13 @@ export function registerAiTools(deps: {
         const prefs = getPrefs();
         const convertWebp =
           prefs.convertWebp && webpConvertibleRegex().test(name);
-        // Snapshot first: a UUID/WebP rename makes the final key new.
-        const known = new Set(
-          (await backend.listFiles(bucket, location).catch(() => []))
-            .map((m) => m.object_key)
-            .filter((k): k is string => Boolean(k)),
-        );
-        await backend.upload(bucket, location, name, data, {
-          convertWebp,
-          useUuid: prefs.useUuid,
-        });
+        // S3 never renames, so the predictable fallback key is exact.
+        const key =
+          (await backend.upload(bucket, location, name, data, {
+            convertWebp,
+            useUuid: prefs.useUuid,
+          })) ?? joinKey(location, name);
         invalidate(backend.id, bucket, location);
-
-        const key = await findUploadedKey(
-          backend,
-          bucket,
-          location,
-          name,
-          known,
-        );
         return t(
           "Uploaded {0} to bucket {1} as {2}. File URL: {3}",
           name,
