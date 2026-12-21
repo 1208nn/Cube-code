@@ -28,8 +28,7 @@ export async function activate(
   const tree = new CubeTreeProvider(registry, () => registry.list().length > 0);
   const fsProvider = new CubeFileSystemProvider(
     registry,
-    (backendId, bucket, location) =>
-      tree.invalidate(backendId, bucket, location),
+    tree.invalidate.bind(tree),
   );
   const invalidate = (backendId: string, bucket: string, location: string) => {
     tree.invalidate(backendId, bucket, location);
@@ -54,7 +53,6 @@ export async function activate(
       registry,
       tree,
       treeView,
-      fs: fsProvider,
       invalidate,
     }),
     ...registerLanguageFeatures({ registry, secrets: context.secrets }),

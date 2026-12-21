@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { BackendRegistry } from "../backends/registry";
-import type { UploadItem } from "../upload";
+import type { Invalidate } from "../types";
 import { fileItems, uploadFiles } from "../upload";
 import { parentLocation } from "../util";
 import type { CubeNode } from "./types";
@@ -23,11 +23,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
 
   constructor(
     private readonly registry: BackendRegistry,
-    private readonly invalidate: (
-      backendId: string,
-      bucket: string,
-      location: string,
-    ) => void,
+    private readonly invalidate: Invalidate,
   ) {}
 
   // #region Drop (upload)
@@ -52,10 +48,6 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
           ? target.key.replace(/\/$/, "")
           : "";
 
-    const files: UploadItem[] = [];
-    // Both sources can carry the same items; keep the first copy.
-    const seenNames = new Set<string>();
-
     const uriItem = dataTransfer.get("text/uri-list");
     const uris: vscode.Uri[] = [];
     if (uriItem) {
@@ -68,8 +60,9 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
           uris.push(uri);
       }
     }
-    files.push(...fileItems(uris));
-    for (const { name } of files) seenNames.add(name);
+    const files = fileItems(uris);
+    // Both sources can carry the same items; keep the first copy.
+    const seenNames = new Set(files.map((f) => f.name));
 
     // OS drag into a web host: browser File objects. Skip non-file mimes so
     // the uri-list string isn't treated as a file.

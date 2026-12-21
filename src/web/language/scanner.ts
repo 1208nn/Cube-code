@@ -53,12 +53,6 @@ export function buildDefaultPattern(
   return buildPathPattern(apiUrl, "files/", backendId);
 }
 
-// S3 path-style public URLs: `<endpoint>/<bucket>/<key>`; CDN mapping does
-// not apply to S3 backends.
-function buildS3Pattern(endpoint: string, backendId?: string): RefMatcher {
-  return buildPathPattern(endpoint, "", backendId);
-}
-
 // Custom patterns use named `bucket`/`key` groups or positional $1/$2.
 // Invalid regexes are skipped so one bad pattern can't disable the feature.
 export function buildMatchers(
@@ -83,7 +77,9 @@ export function buildMatchers(
   const matchers = sources
     .sort((a, b) => b.url.trim().length - a.url.trim().length)
     .map((s) =>
-      s.s3 ? buildS3Pattern(s.url, s.id) : buildDefaultPattern(s.url, s.id),
+      s.s3
+        ? buildPathPattern(s.url, "", s.id)
+        : buildDefaultPattern(s.url, s.id),
     );
   for (const pattern of patterns)
     try {

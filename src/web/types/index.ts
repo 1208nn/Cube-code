@@ -28,6 +28,13 @@ export interface BucketRef {
   bucket: string;
 }
 
+/** Refreshes cached tree + FS listings after a mutation. */
+export type Invalidate = (
+  backendId: string,
+  bucket: string,
+  location: string,
+) => void;
+
 export interface StorageBackend {
   readonly id: string;
   listBuckets(): Promise<string[]>;

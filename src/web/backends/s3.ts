@@ -170,8 +170,7 @@ export class S3Client implements StorageBackend {
       ["list-type", "2"],
       ["delimiter", "/"],
     ];
-    const prefix = location ? `${location}/` : "";
-    if (prefix) baseParams.push(["prefix", prefix]);
+    if (location) baseParams.push(["prefix", `${location}/`]);
 
     const metas: FileMeta[] = [];
     let token: string | undefined;

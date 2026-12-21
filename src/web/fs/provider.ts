@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { FileMeta, StorageBackend } from "../types";
+import type { FileMeta, Invalidate, StorageBackend } from "../types";
 import { ApiCode } from "../types/cube";
 import { ApiError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
@@ -50,11 +50,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   constructor(
     private readonly registry: BackendRegistry,
-    private readonly onMutated: (
-      backendId: string,
-      bucket: string,
-      location: string,
-    ) => void,
+    private readonly onMutated: Invalidate,
   ) {}
 
   register(): vscode.Disposable {
@@ -76,10 +72,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this.listings.invalidate(backendId, bucket, location);
   }
 
-  watch(
-    _uri: vscode.Uri,
-    _options: { recursive: boolean; excludes: string[] },
-  ): vscode.Disposable {
+  watch(): vscode.Disposable {
     return new vscode.Disposable(() => {});
   }
 
@@ -174,23 +167,14 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   // #endregion
 
-  private entry(key: string): SaveEntry {
-    let entry = this.saves.get(key);
-    if (!entry) this.saves.set(key, (entry = {}));
-    return entry;
-  }
-
   // #region Write
   // eslint-disable-next-line @typescript-eslint/require-await -- VS Code 接口要求返回 Promise，实际是 fire-and-forget
-  async writeFile(
-    uri: vscode.Uri,
-    content: Uint8Array,
-    _options: { create: boolean; overwrite: boolean },
-  ): Promise<void> {
+  async writeFile(uri: vscode.Uri, content: Uint8Array): Promise<void> {
     const { key } = this.parse(uri);
     if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
-    const entry = this.entry(uri.toString());
+    let entry = this.saves.get(uri.toString());
+    if (!entry) this.saves.set(uri.toString(), (entry = {}));
     entry.draft = content;
     this.flush(uri, entry);
   }
@@ -289,10 +273,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   // #endregion
 
   // #region Mutations
-  async delete(
-    uri: vscode.Uri,
-    _options: { recursive: boolean },
-  ): Promise<void> {
+  async delete(uri: vscode.Uri): Promise<void> {
     const { backendId, bucket, key } = this.parse(uri);
     if (!bucket || !key || key.endsWith("/"))
       throw vscode.FileSystemError.NoPermissions(
@@ -304,17 +285,13 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Deleted, uri }]);
   }
 
-  createDirectory(_uri: vscode.Uri): void {
+  createDirectory(): void {
     throw vscode.FileSystemError.NoPermissions(
       t("Folders are created by uploading into the folder path"),
     );
   }
 
-  rename(
-    _oldUri: vscode.Uri,
-    _newUri: vscode.Uri,
-    _options: { overwrite: boolean },
-  ): void {
+  rename(): void {
     throw vscode.FileSystemError.NoPermissions(
       t("Renaming is not supported by Cube OSS"),
     );

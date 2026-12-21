@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { StorageBackend } from "./types";
+import type { Invalidate, StorageBackend } from "./types";
 import {
   abortSignal,
   escapeRegExp,
@@ -48,7 +48,7 @@ export async function uploadFiles(
   bucket: string,
   location: string,
   items: UploadItem[],
-  invalidate: (backendId: string, bucket: string, location: string) => void,
+  invalidate: Invalidate,
   token?: vscode.CancellationToken,
 ): Promise<void> {
   const prefs = getPrefs();

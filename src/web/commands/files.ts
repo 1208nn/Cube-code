@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import type { StorageBackend } from "../types";
 import { nodeKey, nodeUri, type CubeNode } from "../tree";
 import {
   abortSignal,
@@ -18,7 +17,7 @@ import {
 const { t: l10n } = vscode.l10n;
 
 export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
-  const { reg, registry, backendFor, tree, treeView, fs } = ctx;
+  const { reg, registry, backendFor, treeView, invalidate } = ctx;
 
   // Keybindings/palette pass no args and `treeView.selection` can be empty at
   // key-press time, so track the last selection.
@@ -122,12 +121,11 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 
   const renderInsertText = (
     t: Extract<CubeNode, { kind: "file" }>,
-    backend: StorageBackend,
     format: "markdown" | "fullPath" | "relativePath" | "custom",
     template: string,
   ): string => {
     const key = nodeKey(t);
-    const url = backend.fileUrl(t.bucket, key);
+    const url = backendFor(t.backendId).fileUrl(t.bucket, key);
     if (format === "fullPath") return url;
     if (format === "relativePath") return key;
     if (format === "custom")
@@ -279,8 +277,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
         );
       } finally {
         // The new file may be on the server even if the old delete failed.
-        tree.invalidate(t.backendId, t.bucket, location);
-        fs.invalidate(t.backendId, t.bucket, location);
+        invalidate(t.backendId, t.bucket, location);
       }
 
       await closeDeletedTabs([t]);
@@ -329,10 +326,8 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       } finally {
         // A mid-batch failure must not leave already-deleted files in the
         // tree or their editors open.
-        for (const { backendId, bucket, location } of invalids.values()) {
-          tree.invalidate(backendId, bucket, location);
-          fs.invalidate(backendId, bucket, location);
-        }
+        for (const { backendId, bucket, location } of invalids.values())
+          invalidate(backendId, bucket, location);
         await closeDeletedTabs(deleted);
       }
       await vscode.window.showInformationMessage(
@@ -373,9 +368,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
           : cfg.get<"fullPath" | "relativePath" | "custom">("insert.format")!;
       const template = cfg.get<string>("insert.template")!;
       const text = targets
-        .map((t) =>
-          renderInsertText(t, backendFor(t.backendId), format, template),
-        )
+        .map((t) => renderInsertText(t, format, template))
         .join("\n");
       const ok = await editor.edit((b) =>
         editor.selections.forEach((s) => b.insert(s.active, text)),

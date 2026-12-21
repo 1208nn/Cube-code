@@ -84,10 +84,14 @@ export function registerConfigCommands(
       password: true,
     });
 
-  const askUrl = (prompt: string) =>
+  // Both add and update ask for the backend URL; S3 wording differs.
+  const askUrl = (title: string, isS3: boolean, value?: string) =>
     ask({
-      title: t("Cube: Add Backend"),
-      prompt,
+      title,
+      prompt: isS3
+        ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
+        : t("Cube OSS backend URL, e.g. https://oss.example.com"),
+      ...(value !== undefined && { value }),
       validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
     });
 
@@ -115,12 +119,11 @@ export function registerConfigCommands(
       password: true,
     });
     if (sessionToken === undefined) return undefined;
-    const creds: S3Credentials = {
+    return {
       accessKeyId: accessKeyId.trim(),
       secretAccessKey: secretAccessKey.trim(),
+      ...(sessionToken.trim() && { sessionToken: sessionToken.trim() }),
     };
-    if (sessionToken.trim()) creds.sessionToken = sessionToken.trim();
-    return creds;
   };
 
   // #endregion
@@ -153,15 +156,11 @@ export function registerConfigCommands(
     reg("cube.setApiUrl", async () => {
       const backend = await pickBackendOrAdd();
       if (!backend) return;
-      const url = await ask({
-        title: t("Cube: Set API URL"),
-        prompt:
-          backend.type === "s3"
-            ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
-            : t("Cube OSS backend URL, e.g. https://oss.example.com"),
-        value: backend.url,
-        validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
-      });
+      const url = await askUrl(
+        t("Cube: Set API URL"),
+        backend.type === "s3",
+        backend.url,
+      );
       if (!url?.trim()) return;
       await registry.updateBackend(backend.id, url.trim());
       await refreshAndNotify(t("Cube: API URL saved."));
@@ -217,11 +216,7 @@ export function registerConfigCommands(
       if (!type) return;
 
       const isS3 = type.value === "s3";
-      const url = await askUrl(
-        isS3
-          ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
-          : t("Cube OSS backend URL, e.g. https://oss.example.com"),
-      );
+      const url = await askUrl(t("Cube: Add Backend"), isS3);
       if (!url?.trim()) return;
 
       if (!isS3) {

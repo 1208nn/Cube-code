@@ -32,9 +32,6 @@ export interface UploadForm {
   convert_webp?: "true" | "false";
   use_uuid?: "true" | "false";
 }
-export interface UploadResp {
-  object_key: string;
-}
 
 export interface DeleteForm {
   bucket: string;

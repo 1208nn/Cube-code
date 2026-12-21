@@ -1,8 +1,7 @@
 import * as vscode from "vscode";
 import { AuthError, ConfigError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
-import type { CubeFileSystemProvider } from "../fs/provider";
-import type { BackendConfig, StorageBackend } from "../types";
+import type { BackendConfig, Invalidate, StorageBackend } from "../types";
 import type { CubeNode, CubeTreeProvider } from "../tree";
 
 const { t } = vscode.l10n;
@@ -20,8 +19,7 @@ export interface CommandDeps {
   registry: BackendRegistry;
   tree: CubeTreeProvider;
   treeView: vscode.TreeView<CubeNode>;
-  fs: CubeFileSystemProvider;
-  invalidate: (backendId: string, bucket: string, location: string) => void;
+  invalidate: Invalidate;
 }
 
 export interface CommandContext extends CommandDeps {

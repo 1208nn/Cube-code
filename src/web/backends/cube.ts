@@ -7,7 +7,6 @@ import type {
   FileListQuery,
   FileListResp,
   UploadForm,
-  UploadResp,
 } from "../types/cube";
 import { ApiCode } from "../types/cube";
 import { ApiError, AuthError, ConfigError } from "./errors";
@@ -104,7 +103,7 @@ export class CubeClient implements StorageBackend {
       convert_webp: opts.convertWebp ? "true" : "false",
       use_uuid: opts.useUuid ? "true" : "false",
     };
-    await this.request<UploadResp>(
+    await this.request(
       "api/upload",
       { method: "POST", body: toForm(body) },
       onProgress,

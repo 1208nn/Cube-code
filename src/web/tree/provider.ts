@@ -115,11 +115,11 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     if (node.kind !== "file") {
       const [icon, contextValue] = TREE_SPEC[node.kind];
       const label =
-        node.kind === "backend"
-          ? node.name
-          : node.kind === "bucket"
-            ? node.bucket
-            : (node.key.replace(/\/$/, "").split("/").pop() ?? node.key);
+        node.kind === "dir"
+          ? (node.key.replace(/\/$/, "").split("/").pop() ?? node.key)
+          : node.kind === "backend"
+            ? node.name
+            : node.bucket;
       const item = new vscode.TreeItem(
         label,
         vscode.TreeItemCollapsibleState.Collapsed,

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { FileMeta, StorageBackend } from "../types";
+import type { FileMeta, Invalidate, StorageBackend } from "../types";
 import { AuthError, ConfigError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
 import { formatBytes, parentLocation } from "../util";
@@ -93,7 +93,7 @@ type ToolRun<I> = (
 // #region Tool registrations
 export function registerAiTools(deps: {
   registry: BackendRegistry;
-  invalidate: (backendId: string, bucket: string, location: string) => void;
+  invalidate: Invalidate;
 }): vscode.Disposable[] {
   const { registry, invalidate } = deps;
 
