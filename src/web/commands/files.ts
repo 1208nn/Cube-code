@@ -22,6 +22,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 
   // Keybindings/palette pass no args and `treeView.selection` can be empty at
   // key-press time, so track the last selection.
+  // #region Helpers
   let currentSelection: readonly CubeNode[] = [];
   ctx.context.subscriptions.push(
     treeView.onDidChangeSelection((e) => {
@@ -127,25 +128,21 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
   ): string => {
     const key = nodeKey(t);
     const url = backend.fileUrl(t.bucket, key);
-    switch (format) {
-      case "markdown": {
-        const bang = t.meta.type === "image" ? "!" : "";
-        const label = t.meta.name.replace(/[\[\]]/g, "\\$&");
-        return `${bang}[${label}](<${url}>)`;
-      }
-      case "fullPath":
-        return url;
-      case "custom":
-        return template.replace(
-          /\{(bucket|key|name|url)\}/g,
-          (_, p: "bucket" | "key" | "name" | "url") =>
-            ({ bucket: t.bucket, key, name: t.meta.name, url })[p],
-        );
-      case "relativePath":
-        return key;
-    }
+    if (format === "fullPath") return url;
+    if (format === "relativePath") return key;
+    if (format === "custom")
+      return template.replace(
+        /\{(bucket|key|name|url)\}/g,
+        (_, p: "bucket" | "key" | "name" | "url") =>
+          ({ bucket: t.bucket, key, name: t.meta.name, url })[p],
+      );
+    const label = t.meta.name.replace(/[\[\]]/g, "\\$&");
+    return `${t.meta.type === "image" ? "!" : ""}[${label}](<${url}>)`;
   };
 
+  // #endregion
+
+  // #region Commands
   return [
     onFiles("cube.downloadFile", async (targets) => {
       if (!targets.length) return;
@@ -397,8 +394,10 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       });
     }),
   ];
+  // #endregion
 }
 
+// #region Download helpers
 // Longest common directory prefix, segment-boundary aware; "" = bucket root.
 function commonDir(paths: readonly string[]): string {
   // Split each path once; re-splitting per segment made this O(segments·paths).
@@ -419,3 +418,4 @@ function defaultDownloadUri(name: string): vscode.Uri {
   if (folder) return vscode.Uri.joinPath(folder.uri, name);
   return vscode.Uri.file(name);
 }
+// #endregion

@@ -5,6 +5,7 @@ import type { BackendRegistry } from "../backends/registry";
 import { formatBytes, parentLocation } from "../util";
 import { getPrefs, webpConvertibleRegex } from "../upload";
 
+// #region Helpers
 const READ_LIMIT_DEFAULT = 128 * 1024;
 const READ_LIMIT_MAX = 1024 * 1024;
 
@@ -87,24 +88,14 @@ type ToolRun<I> = (
   input: I,
 ) => string | Promise<string>;
 
+// #endregion
+
+// #region Tool registrations
 export function registerAiTools(deps: {
   registry: BackendRegistry;
   invalidate: (backendId: string, bucket: string, location: string) => void;
 }): vscode.Disposable[] {
   const { registry, invalidate } = deps;
-
-  const withBackend = async <I extends BackendInput>(
-    options: { input: I },
-    fn: ToolRun<I>,
-  ): Promise<vscode.LanguageModelToolResult> => {
-    try {
-      const backend = registry.get(options.input.backend);
-      if (!backend) return textResult(noBackendText(options.input.backend));
-      return textResult(await fn(backend, options.input));
-    } catch (e) {
-      return textResult(errorText(e));
-    }
-  };
 
   const register = <I extends BackendInput>(
     name: string,
@@ -118,7 +109,18 @@ export function registerAiTools(deps: {
           typeof message === "string" ? message : message(options.input),
         ...(confirm && { confirmationMessages: confirm(options.input) }),
       }),
-      invoke: (options) => withBackend(options, run),
+      invoke: async (options) => {
+        try {
+          const backend = registry.get(options.input.backend);
+          return textResult(
+            backend
+              ? await run(backend, options.input)
+              : noBackendText(options.input.backend),
+          );
+        } catch (e) {
+          return textResult(errorText(e));
+        }
+      },
     });
 
   return [
@@ -263,3 +265,4 @@ export function registerAiTools(deps: {
     ),
   ];
 }
+// #endregion

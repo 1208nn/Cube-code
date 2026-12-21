@@ -176,11 +176,8 @@ export class S3Client implements StorageBackend {
     const metas: FileMeta[] = [];
     let token: string | undefined;
     do {
-      // Rebuilt per page: carrying the params array across iterations would
-      // accumulate one continuation-token per page.
-      const params = token
-        ? [...baseParams, ["continuation-token", token] as [string, string]]
-        : baseParams;
+      const params = [...baseParams];
+      if (token) params.push(["continuation-token", token]);
       const search = params
         .map(([k, v]) => `${awsUriEncode(k)}=${awsUriEncode(v)}`)
         .join("&");

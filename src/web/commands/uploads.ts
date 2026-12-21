@@ -9,7 +9,7 @@ const { t } = vscode.l10n;
 export function registerUploadCommands(
   ctx: CommandContext,
 ): vscode.Disposable[] {
-  const { reg, registry, backendFor, pickBackend, tree, fs } = ctx;
+  const { reg, registry, backendFor, pickBackend, invalidate } = ctx;
 
   const resolveBucketLocation = async (
     node: CubeNode | undefined,
@@ -35,7 +35,7 @@ export function registerUploadCommands(
     return { backendId: backend.id, bucket, location: "" };
   };
 
-  const uploadFilesLocal = async (
+  const uploadFilesLocal = (
     backendId: string,
     bucket: string,
     location: string,
@@ -43,11 +43,10 @@ export function registerUploadCommands(
   ): Promise<void> =>
     uploadFiles(
       backendFor(backendId),
-      tree,
       bucket,
       location,
       fileItems(uris),
-      (b, bk, l) => fs.invalidate(b, bk, l),
+      invalidate,
     );
 
   const pickLocalFiles = (title: string) =>

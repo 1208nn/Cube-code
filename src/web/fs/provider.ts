@@ -122,8 +122,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { backendId, bucket, key } = this.parse(uri);
     if (!bucket) return DIR_STAT;
     if (!key) {
-      const buckets = await this.backend(uri).listBuckets();
-      if (!buckets.includes(bucket))
+      if (!(await this.backend(uri).listBuckets()).includes(bucket))
         throw vscode.FileSystemError.FileNotFound(uri);
       return DIR_STAT;
     }
@@ -134,10 +133,8 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       return DIR_STAT;
     }
     const location = parentLocation(key);
-    const findMeta = (ms: FileMeta[]) =>
-      ms.find((m) => m.object_key === key || m.name === baseName(key));
-    const meta = findMeta(
-      await this.listFilesCached(backendId, bucket, location),
+    const meta = (await this.listFilesCached(backendId, bucket, location)).find(
+      (m) => m.object_key === key || m.name === baseName(key),
     );
     if (!meta) throw vscode.FileSystemError.FileNotFound(uri);
     if (meta.type === "dir") return DIR_STAT;

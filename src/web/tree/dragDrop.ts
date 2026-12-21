@@ -1,12 +1,10 @@
 import * as vscode from "vscode";
 import type { BackendRegistry } from "../backends/registry";
-import type { CubeFileSystemProvider } from "../fs/provider";
 import type { UploadItem } from "../upload";
 import { fileItems, uploadFiles } from "../upload";
 import { parentLocation } from "../util";
 import type { CubeNode } from "./types";
 import { nodeKey, nodeUriString } from "./types";
-import type { CubeTreeProvider } from "./provider";
 
 const { t } = vscode.l10n;
 
@@ -25,8 +23,11 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
 
   constructor(
     private readonly registry: BackendRegistry,
-    private readonly tree: CubeTreeProvider,
-    private readonly fs: CubeFileSystemProvider,
+    private readonly invalidate: (
+      backendId: string,
+      bucket: string,
+      location: string,
+    ) => void,
   ) {}
 
   // #region Drop (upload)
@@ -86,15 +87,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
     const backend = this.registry.get(backendId);
     if (!backend) return;
 
-    await uploadFiles(
-      backend,
-      this.tree,
-      bucket,
-      location,
-      files,
-      (b, bk, l) => this.fs.invalidate(b, bk, l),
-      token,
-    );
+    await uploadFiles(backend, bucket, location, files, this.invalidate, token);
   }
 
   // #endregion

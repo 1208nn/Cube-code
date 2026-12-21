@@ -62,13 +62,14 @@ export async function migrateCdnKeys(
   if (changed) await cfg.update("backend.cdn", next, target);
 }
 
+type Scope = [
+  vscode.WorkspaceConfiguration,
+  vscode.ConfigurationTarget,
+  SettingScope,
+];
+
 export async function migrateRenamedSettings(): Promise<void> {
   const root = vscode.workspace.getConfiguration("cube-oss");
-  type Scope = [
-    cfg: vscode.WorkspaceConfiguration,
-    target: vscode.ConfigurationTarget,
-    key: SettingScope,
-  ];
   // Folder-level legacy values need a resource-scoped configuration.
   const scopes: Scope[] = [
     [root, vscode.ConfigurationTarget.Global, "globalValue"],

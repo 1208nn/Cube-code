@@ -6,7 +6,6 @@ import {
   withFileProgress,
   withTransfer,
 } from "./util";
-import type { CubeTreeProvider } from "./tree/provider";
 
 const { t } = vscode.l10n;
 
@@ -46,11 +45,10 @@ export interface UploadItem {
 
 export async function uploadFiles(
   client: StorageBackend,
-  tree: CubeTreeProvider,
   bucket: string,
   location: string,
   items: UploadItem[],
-  onInvalidate: (backendId: string, bucket: string, location: string) => void,
+  invalidate: (backendId: string, bucket: string, location: string) => void,
   token?: vscode.CancellationToken,
 ): Promise<void> {
   const prefs = getPrefs();
@@ -86,8 +84,7 @@ export async function uploadFiles(
       },
     );
   } finally {
-    tree.invalidate(client.id, bucket, location);
-    onInvalidate(client.id, bucket, location);
+    invalidate(client.id, bucket, location);
   }
   if (done)
     await vscode.window.showInformationMessage(

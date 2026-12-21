@@ -36,10 +36,6 @@ export class CubeClient implements StorageBackend {
     return base.endsWith("/") ? base : `${base}/`;
   }
 
-  private baseUrl(): string {
-    return this.normalized(this.getBackend()?.url);
-  }
-
   private publicBase(): string {
     // cdn is trimmed non-empty or undefined by construction (state.ts).
     const backend = this.getBackend();
@@ -55,7 +51,7 @@ export class CubeClient implements StorageBackend {
     const key = await this.getKey();
     if (!key) throw new AuthError();
 
-    const url = new URL(path, this.baseUrl());
+    const url = new URL(path, this.normalized(this.getBackend()?.url));
     const headers = new Headers(init?.headers);
     headers.set("Key", key);
     const resp = onUploadProgress

@@ -41,6 +41,7 @@ export class BackendRegistry {
     return backend && this.client(backend.id);
   }
 
+  // #region Credentials
   async setApiKey(id: string, key: string): Promise<void> {
     await this.secrets.store(apiKeySecret(id), key);
   }
@@ -78,6 +79,9 @@ export class BackendRegistry {
     return raw ? (JSON.parse(raw) as S3Credentials) : undefined;
   }
 
+  // #endregion
+
+  // #region Backend management
   /** Name is derived from the URL; duplicates get a numeric suffix. */
   async addBackend(
     url: string,
@@ -179,4 +183,5 @@ export class BackendRegistry {
         await updateSetting(key, map);
     }
   }
+  // #endregion
 }

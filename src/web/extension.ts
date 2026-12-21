@@ -31,7 +31,11 @@ export async function activate(
     (backendId, bucket, location) =>
       tree.invalidate(backendId, bucket, location),
   );
-  const dragDrop = new CubeDragDropController(registry, tree, fsProvider);
+  const invalidate = (backendId: string, bucket: string, location: string) => {
+    tree.invalidate(backendId, bucket, location);
+    fsProvider.invalidate(backendId, bucket, location);
+  };
+  const dragDrop = new CubeDragDropController(registry, invalidate);
 
   const treeView = vscode.window.createTreeView("cubeExplorer", {
     treeDataProvider: tree,
@@ -45,15 +49,16 @@ export async function activate(
     vscode.workspace.registerFileSystemProvider("cube", fsProvider, {
       isCaseSensitive: true,
     }),
-    ...registerCommands({ context, registry, tree, treeView, fs: fsProvider }),
-    ...registerLanguageFeatures({ registry, secrets: context.secrets }),
-    ...registerAiTools({
+    ...registerCommands({
+      context,
       registry,
-      invalidate: (backendId, bucket, location) => {
-        tree.invalidate(backendId, bucket, location);
-        fsProvider.invalidate(backendId, bucket, location);
-      },
+      tree,
+      treeView,
+      fs: fsProvider,
+      invalidate,
     }),
+    ...registerLanguageFeatures({ registry, secrets: context.secrets }),
+    ...registerAiTools({ registry, invalidate }),
     context.secrets.onDidChange((e) => {
       // Only our own keys ("cube.apiKey" legacy and per-backend, plus
       // "backend.credentials.<id>" for S3); other extensions' secrets must

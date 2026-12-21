@@ -28,28 +28,23 @@ export const getBackends = (): BackendConfig[] => {
     cfg.get<Record<string, string | undefined>>("backend.cdn") ?? {};
   const typeMap = cfg.get<Record<string, unknown>>("backend.types") ?? {};
   const regionMap = cfg.get<Record<string, unknown>>("backend.regions") ?? {};
+  const trimmed = (v: unknown) =>
+    typeof v === "string" && v.trim() ? v.trim() : undefined;
   return Object.entries(raw as Record<string, unknown>)
     .filter(
       (e): e is [string, string] =>
         Boolean(e[0].trim()) && typeof e[1] === "string",
     )
-    .map(([name, url]) => {
-      const cdn = cdnMap[url];
-      const region = regionMap[url];
-      return {
-        id: backendIdFromUrl(url),
-        name,
-        url,
-        // Missing type is the schema-documented default (a Cube backend).
-        type: typeMap[url] === "s3" ? "s3" : "cube",
-        // Settings JSON may hold anything; tolerate garbage like entries do.
-        region:
-          typeof region === "string" && region.trim()
-            ? region.trim()
-            : undefined,
-        cdn: typeof cdn === "string" && cdn.trim() ? cdn.trim() : undefined,
-      };
-    });
+    .map(([name, url]) => ({
+      id: backendIdFromUrl(url),
+      name,
+      url,
+      // Missing type is the schema-documented default (a Cube backend).
+      type: typeMap[url] === "s3" ? "s3" : "cube",
+      // Settings JSON may hold anything; tolerate garbage like entries do.
+      region: trimmed(regionMap[url]),
+      cdn: trimmed(cdnMap[url]),
+    }));
 };
 
 export const apiKeySecret = (id: string): string => `cube.apiKey.${id}`;
@@ -105,7 +100,10 @@ export const setDefaultBucketRef = async (
   await updateSetting("default.bucket", ref?.bucket, workspaceTarget());
   await updateSetting("default.backend", ref?.backend, workspaceTarget());
 };
+
 // #endregion
+
+// #region UI state
 
 // Session-only override: show every bucket even when a default is set.
 // Lives in memory on purpose — resets when the window reloads.
@@ -124,3 +122,5 @@ export function syncToggleContextKeys(): void {
   setContext("cube-oss.filename.uuid", cfg.get("filename.uuid", false));
   setContext("cube-oss.webp.convert", cfg.get("webp.convert", true));
 }
+
+// #endregion

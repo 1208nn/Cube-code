@@ -8,19 +8,8 @@ export interface CommonRespWrap<T> {
 
 /** Business codes arrive with HTTP 200 (apiException). */
 export const ApiCode = {
-  ServerError: 200500,
-  ParamError: 200501,
-  UploadFileError: 200502,
-  FileSizeExceedError: 200503,
-  FileNotImageError: 200504,
-  ResourceNotFound: 200505,
   NoPermission: 200506,
   FileAlreadyExists: 200507,
-  BucketNotFound: 200508,
-  TokenInvalid: 200509,
-  TokenExpired: 200510,
-  InvalidLocation: 200511,
-  NotFound: 200404,
 } as const;
 
 export interface BucketListResp {

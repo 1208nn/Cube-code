@@ -21,6 +21,7 @@ export interface CommandDeps {
   tree: CubeTreeProvider;
   treeView: vscode.TreeView<CubeNode>;
   fs: CubeFileSystemProvider;
+  invalidate: (backendId: string, bucket: string, location: string) => void;
 }
 
 export interface CommandContext extends CommandDeps {

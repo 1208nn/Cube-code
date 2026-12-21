@@ -57,6 +57,12 @@ function refAt(
   );
 }
 
+const refRange = (document: vscode.TextDocument, ref: CubeRef) =>
+  new vscode.Range(
+    document.positionAt(ref.index),
+    document.positionAt(ref.index + ref.length),
+  );
+
 interface RefPrefix {
   bucket: string;
   dir: string;
@@ -148,6 +154,43 @@ async function refUri(
     .catch(() => undefined);
 }
 
+async function completionEntries(
+  deps: LanguageDeps,
+  lineText: string,
+  matchers: RefMatcher[],
+  parsed: RefPrefix,
+): Promise<{ name: string; isDir: boolean }[]> {
+  if (!parsed.bucket) {
+    const buckets = new Set<string>();
+    for (const { id } of deps.registry.list())
+      try {
+        // list() and get() are both synchronous, so a listed backend always resolves.
+        for (const bucket of await deps.registry.get(id)!.listBuckets())
+          buckets.add(bucket);
+      } catch {}
+    return [...buckets].map((name) => ({ name, isDir: true }));
+  }
+  // The ref nearest the cursor names its backend; ownerless
+  // (custom pattern) refs try each backend.
+  const refs = extractRefs(lineText, matchers);
+  const backendId = refs[refs.length - 1]?.backendId;
+  const candidates = backendId
+    ? [backendId]
+    : deps.registry.list().map((b) => b.id);
+  for (const id of candidates)
+    try {
+      const entries = await vscode.workspace.fs.readDirectory(
+        cubeUri(id, parsed.bucket, parsed.dir),
+      );
+      if (entries.length)
+        return entries.map(([name, type]) => ({
+          name,
+          isDir: type === vscode.FileType.Directory,
+        }));
+    } catch {}
+  return [];
+}
+
 // #region Providers
 export function registerProviders(
   deps: LanguageDeps,
@@ -165,39 +208,12 @@ export function registerProviders(
           const matchers = getMatchers(deps);
           const parsed = refPrefix(lineText, matchers);
           if (!parsed) return undefined;
-          let results: { name: string; isDir: boolean }[] = [];
-          if (parsed.bucket) {
-            // The ref nearest the cursor names its backend; ownerless
-            // (custom pattern) refs try each backend.
-            const refs = extractRefs(lineText, matchers);
-            const backendId = refs[refs.length - 1]?.backendId;
-            const candidates = backendId
-              ? [backendId]
-              : deps.registry.list().map((b) => b.id);
-            for (const id of candidates)
-              try {
-                const entries = await vscode.workspace.fs.readDirectory(
-                  cubeUri(id, parsed.bucket, parsed.dir),
-                );
-                if (!entries.length) continue;
-                results = entries.map(([name, type]) => ({
-                  name,
-                  isDir: type === vscode.FileType.Directory,
-                }));
-                break;
-              } catch {
-                results = [];
-              }
-          } else {
-            const buckets = new Set<string>();
-            for (const { id } of deps.registry.list())
-              try {
-                // list() and get() are both synchronous, so a listed backend always resolves.
-                for (const bucket of await deps.registry.get(id)!.listBuckets())
-                  buckets.add(bucket);
-              } catch {}
-            results = [...buckets].map((name) => ({ name, isDir: true }));
-          }
+          const results = await completionEntries(
+            deps,
+            lineText,
+            matchers,
+            parsed,
+          );
           const range = new vscode.Range(
             position.line,
             position.character - parsed.partial.length,
@@ -232,16 +248,7 @@ export function registerProviders(
         const links = await Promise.all(
           refs.map(async (ref) => {
             const uri = await refUri(deps, ref);
-            return (
-              uri &&
-              new vscode.DocumentLink(
-                new vscode.Range(
-                  document.positionAt(ref.index),
-                  document.positionAt(ref.index + ref.length),
-                ),
-                uri,
-              )
-            );
+            return uri && new vscode.DocumentLink(refRange(document, ref), uri);
           }),
         );
         return links.filter((l): l is vscode.DocumentLink => Boolean(l));
@@ -275,22 +282,19 @@ export function registerProviders(
         } catch {
           // Ownerless and found nowhere: degrade to a name-only hover.
         }
-        let url: string | undefined;
         try {
-          url = backend?.fileUrl(ref.bucket, ref.key);
+          const url = backend?.fileUrl(ref.bucket, ref.key);
+          // Angle brackets: a key with ")" would otherwise end the link early.
+          if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
         } catch {
           // Empty apiUrl makes fileUrl throw; degrade to name-only hover.
         }
-        // Angle brackets: a key with ")" would otherwise end the link early.
-        if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
         if (stat)
           md.appendMarkdown(`${t("Size: {0}", formatBytes(stat.size))}\n\n`);
-
         if (stat?.mtime)
           md.appendMarkdown(
             t("Modified: {0}", new Date(stat.mtime).toLocaleString()),
           );
-
         return { contents: [md] };
       },
     }),
@@ -322,10 +326,7 @@ export async function validateDocument(
         // Offline, 5xx or unconfigured must not nag on every file: stay silent.
         if (!isMissingFile(e)) return "silent" as const;
         const diag = new vscode.Diagnostic(
-          new vscode.Range(
-            document.positionAt(ref.index),
-            document.positionAt(ref.index + ref.length),
-          ),
+          refRange(document, ref),
           t(
             "Cube reference points to a missing file: {0}/{1}",
             ref.bucket,

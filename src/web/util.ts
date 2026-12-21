@@ -18,6 +18,7 @@ export const dirCacheKey = (
   location: string,
 ): string => `${backendId}::${bucket}::${location}`;
 
+// #region Caches
 // Dir-listing cache shared by tree + fs: cache hit wins, concurrent loads
 // share one promise.
 export class DirListCache<T> {
@@ -52,14 +53,10 @@ export class DirListCache<T> {
   // would hide new files.
   invalidate(backendId: string, bucket: string, location: string): void {
     this.epoch++;
-    const key = (loc: string) => dirCacheKey(backendId, bucket, loc);
-    this.cache.delete(key(location));
-    let ancestor = location;
-    while (ancestor.includes("/")) {
-      ancestor = ancestor.slice(0, ancestor.lastIndexOf("/"));
-      this.cache.delete(key(ancestor));
+    for (let loc = location; ; loc = parentLocation(loc)) {
+      this.cache.delete(dirCacheKey(backendId, bucket, loc));
+      if (!loc) break;
     }
-    this.cache.delete(key(""));
     this.inFlight.clear();
   }
 
@@ -92,6 +89,9 @@ export class TtlMemo<T> {
   }
 }
 
+// #endregion
+
+// #region Progress & cancellation
 export const isAbortError = (e: unknown): boolean =>
   e instanceof Error && e.name === "AbortError";
 
@@ -211,3 +211,4 @@ export async function withFileProgress<T>(
   }
   return true;
 }
+// #endregion

@@ -73,47 +73,46 @@ export function registerConfigCommands(
     return pick();
   };
 
+  // #region Input helpers
+  const ask = (options: vscode.InputBoxOptions) =>
+    vscode.window.showInputBox({ ignoreFocusOut: true, ...options });
+
   const askApiKey = (name: string) =>
-    vscode.window.showInputBox({
+    ask({
       title: t("Cube: Set API Key"),
       prompt: t("Enter the API key for backend {0}", name),
       password: true,
-      ignoreFocusOut: true,
     });
 
   const askUrl = (prompt: string) =>
-    vscode.window.showInputBox({
+    ask({
       title: t("Cube: Add Backend"),
       prompt,
       validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
-      ignoreFocusOut: true,
     });
 
   const askS3Credentials = async (
     name: string,
   ): Promise<S3Credentials | undefined> => {
-    const accessKeyId = await vscode.window.showInputBox({
+    const accessKeyId = await ask({
       title: t("Cube: Set API Key"),
       prompt: t("Enter the S3 access key ID for backend {0}", name),
       validateInput: (v) =>
         v.trim() ? undefined : t("The access key ID cannot be empty"),
-      ignoreFocusOut: true,
     });
     if (!accessKeyId?.trim()) return undefined;
-    const secretAccessKey = await vscode.window.showInputBox({
+    const secretAccessKey = await ask({
       title: t("Cube: Set API Key"),
       prompt: t("Enter the S3 secret access key for backend {0}", name),
       password: true,
       validateInput: (v) =>
         v.trim() ? undefined : t("The secret access key cannot be empty"),
-      ignoreFocusOut: true,
     });
     if (!secretAccessKey?.trim()) return undefined;
-    const sessionToken = await vscode.window.showInputBox({
+    const sessionToken = await ask({
       title: t("Cube: Set API Key"),
       prompt: t("S3 session token for {0}; leave empty if not used", name),
       password: true,
-      ignoreFocusOut: true,
     });
     if (sessionToken === undefined) return undefined;
     const creds: S3Credentials = {
@@ -124,6 +123,9 @@ export function registerConfigCommands(
     return creds;
   };
 
+  // #endregion
+
+  // #region Backend commands
   return [
     reg("cube.setApiKey", async () => {
       const backend = await pickBackendOrAdd();
@@ -151,7 +153,7 @@ export function registerConfigCommands(
     reg("cube.setApiUrl", async () => {
       const backend = await pickBackendOrAdd();
       if (!backend) return;
-      const url = await vscode.window.showInputBox({
+      const url = await ask({
         title: t("Cube: Set API URL"),
         prompt:
           backend.type === "s3"
@@ -159,7 +161,6 @@ export function registerConfigCommands(
             : t("Cube OSS backend URL, e.g. https://oss.example.com"),
         value: backend.url,
         validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
-        ignoreFocusOut: true,
       });
       if (!url?.trim()) return;
       await registry.updateBackend(backend.id, url.trim());
@@ -176,7 +177,7 @@ export function registerConfigCommands(
         );
         return;
       }
-      const cdn = await vscode.window.showInputBox({
+      const cdn = await ask({
         title: t("Cube: Set CDN URL"),
         prompt: t(
           "CDN URL for {0}, e.g. https://cdn.example.com; leave empty to disable",
@@ -187,7 +188,6 @@ export function registerConfigCommands(
           v.trim() && !/^https?:\/\//i.test(v.trim())
             ? t("URL must start with http:// or https://")
             : undefined,
-        ignoreFocusOut: true,
       });
       if (cdn === undefined) return;
       await registry.setCdnUrl(backend.id, cdn);
@@ -216,11 +216,15 @@ export function registerConfigCommands(
       );
       if (!type) return;
 
-      if (type.value === "cube") {
-        const url = await askUrl(
-          t("Cube OSS backend URL, e.g. https://oss.example.com"),
-        );
-        if (!url?.trim()) return;
+      const isS3 = type.value === "s3";
+      const url = await askUrl(
+        isS3
+          ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
+          : t("Cube OSS backend URL, e.g. https://oss.example.com"),
+      );
+      if (!url?.trim()) return;
+
+      if (!isS3) {
         // The first backend's key comes from the walkthrough / tree welcome.
         const first = registry.list().length === 0;
         const backend = await registry.addBackend(url);
@@ -230,17 +234,12 @@ export function registerConfigCommands(
         return;
       }
 
-      const url = await askUrl(
-        t("S3-compatible endpoint URL, e.g. https://s3.example.com"),
-      );
-      if (!url?.trim()) return;
-      const region = await vscode.window.showInputBox({
+      const region = await ask({
         title: t("Cube: Add Backend"),
         prompt: t("S3 region, e.g. us-east-1"),
         value: "us-east-1",
         validateInput: (v) =>
           v.trim() ? undefined : t("Region cannot be empty"),
-        ignoreFocusOut: true,
       });
       if (!region?.trim()) return;
       const creds = await askS3Credentials(url);
@@ -266,7 +265,7 @@ export function registerConfigCommands(
       const target = await pickBackendTarget(node);
       if (!target) return;
       const name = (
-        await vscode.window.showInputBox({
+        await ask({
           title: t("Cube: Rename Backend"),
           prompt: t("New display name for {0}", target.name),
           value: target.name,
@@ -277,7 +276,6 @@ export function registerConfigCommands(
               .some((b) => b.name === v.trim() && b.id !== target.id)
               ? t("A backend with this name already exists")
               : undefined,
-          ignoreFocusOut: true,
         })
       )?.trim();
       if (!name || name === target.name) return;
@@ -298,8 +296,10 @@ export function registerConfigCommands(
 
     reg("cube.refresh", () => tree.refresh()),
   ];
+  // #endregion
 }
 
+// #region Settings toggles
 export function registerSettingsCommands(
   ctx: CommandContext,
 ): vscode.Disposable[] {
@@ -326,3 +326,4 @@ export function registerSettingsCommands(
     }),
   ];
 }
+// #endregion
