@@ -20,8 +20,7 @@ const { t: l10n } = vscode.l10n;
 export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
   const { reg, registry, backendFor, treeView, invalidate } = ctx;
 
-  // Keybindings/palette pass no args and `treeView.selection` can be empty at
-  // key-press time, so track the last selection.
+  // Track last selection: keybindings pass no args and selection can be empty.
   // #region Helpers
   let currentSelection: readonly CubeNode[] = [];
   ctx.context.subscriptions.push(
@@ -30,8 +29,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
     }),
   );
 
-  // Context menus pass (clickedItem, allSelected); fall back to the tracked
-  // selection for keybindings/palette, which pass no args.
+  // Context menus pass (clickedItem, allSelected); keybindings/palette use the tracked fallback.
   const selectedFileNodes = (node?: CubeNode, nodes?: readonly CubeNode[]) => {
     const picked = nodes?.length
       ? nodes
@@ -63,25 +61,18 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
     if (tabs.length) await vscode.window.tabGroups.close(tabs);
   };
 
-  // Clipboard first; on failure (web contexts can block the Clipboard API)
-  // fall back to an input box so the user can copy manually.
-  const copyText = async (
-    text: string,
-    fallbackTitle: string,
-    okTitle: string,
-  ): Promise<void> => {
-    try {
-      await vscode.env.clipboard.writeText(text);
-    } catch {
-      await vscode.window.showInputBox({
-        title: fallbackTitle,
-        value: text,
-        prompt: l10n("Press Ctrl/Cmd+C to copy the text below"),
-      });
-      return;
-    }
-    await vscode.window.showInformationMessage(okTitle);
-  };
+  // Fall back to an input box when the Clipboard API is blocked (e.g. web contexts).
+  const copyText = (text: string, fallbackTitle: string, okTitle: string) =>
+    // Two-arg then: only a clipboard failure falls back, not a failed notice.
+    vscode.env.clipboard.writeText(text).then(
+      () => vscode.window.showInformationMessage(okTitle),
+      () =>
+        vscode.window.showInputBox({
+          title: fallbackTitle,
+          value: text,
+          prompt: l10n("Press Ctrl/Cmd+C to copy the text below"),
+        }),
+    );
 
   const copyRelativePath =
     (withBucket: boolean): CommandFn =>
@@ -147,7 +138,6 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       if (!targets.length) return;
       const multi = targets.length > 1;
 
-      // One file → save dialog gives the file itself; many → a folder.
       let folder: vscode.Uri | undefined;
       let target: vscode.Uri | undefined;
       if (multi) {
@@ -183,9 +173,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
           ? t.key.slice(prefix.length)
           : t.key;
         if (scopes.size === 1) return base;
-        // Cross-bucket downloads nest under the bucket; crossing backends
-        // nests under the backend name too, so same-named buckets can't
-        // overwrite each other.
+        // Cross-backend nesting also includes the backend name so same-named buckets can't collide.
         return `${crossBackend ? `${backendLabel(t.backendId)}/` : ""}${t.bucket}/${base}`;
       };
 

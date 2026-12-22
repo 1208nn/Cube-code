@@ -10,9 +10,10 @@ export type CommandFn = (...args: never[]) => unknown;
 
 export type Dest = { backendId: string; bucket: string; location: string };
 
-export const confirmModal = async (message: string, label: string) =>
-  (await vscode.window.showWarningMessage(message, { modal: true }, label)) ===
-  label;
+export const confirmModal = (message: string, label: string) =>
+  vscode.window
+    .showWarningMessage(message, { modal: true }, label)
+    .then((pick) => pick === label);
 
 export interface CommandDeps {
   context: vscode.ExtensionContext;
@@ -38,8 +39,7 @@ export function createContext(deps: CommandDeps): CommandContext {
       } catch (e) {
         if (e instanceof AuthError || e instanceof ConfigError) {
           const auth = e instanceof AuthError;
-          // The default AuthError message renders unchanged; S3 carries its
-          // own wording (access keys instead of API key).
+          // S3's AuthError carries its own wording (access keys), so keep it as-is.
           const pick = await vscode.window.showErrorMessage(
             t("Cube: {0}", e.message),
             auth ? t("Set API Key") : t("Set API URL"),

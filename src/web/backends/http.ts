@@ -5,8 +5,7 @@ const { t } = vscode.l10n;
 
 const abortError = () => new DOMException("Aborted", "AbortError");
 
-// One place for transport-error wording, shared by the fetch and XHR paths.
-// Abort errors pass through unchanged so cancellation still surfaces as-is.
+// Shared transport-error wording; abort errors pass through for cancellation.
 function failNetwork(e: unknown, downloading: boolean): never {
   if (isAbortError(e)) throw e;
   const message = e instanceof Error ? e.message : String(e);
@@ -27,8 +26,7 @@ export function requestXhr(
 ): Promise<Response> {
   return new Promise<Response>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    // Stall watchdog instead of a hard total timeout: slow-but-flowing
-    // uploads survive, a connection that stops sending bytes doesn't.
+    // Stall watchdog, not a hard timeout: slow-but-flowing uploads survive.
     const STALL_MS = 60_000;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let stalled = false;
@@ -67,15 +65,13 @@ export function requestXhr(
   }).catch((e) => failNetwork(e, false));
 }
 
-/** Shared download-body reading: streaming progress plus limitBytes capping. */
 export async function readBody(
   resp: Response,
   onProgress?: (loaded: number, total: number) => void,
   fallbackTotal = 0,
   limitBytes?: number,
 ): Promise<{ bytes: Uint8Array; truncated: boolean }> {
-  // Stream when progress is wanted or the read is capped; arrayBuffer would
-  // load the whole file into memory before the limit is applied.
+  // Stream for progress/caps; arrayBuffer loads the whole file before capping.
   if (!resp.body || (!onProgress && limitBytes === undefined)) {
     const buf = new Uint8Array(await resp.arrayBuffer());
     const truncated = limitBytes !== undefined && buf.length > limitBytes;
@@ -94,8 +90,7 @@ export async function readBody(
     chunks.push(value);
     loaded += value.byteLength;
     onProgress?.(loaded, total);
-    // A chunk that crosses the cap proves the body has more; a chunk that
-    // ends exactly on it must not — keep reading for the done verdict.
+    // Only a chunk crossing the cap proves truncation; exact-boundary needs the done verdict.
     if (limitBytes !== undefined && loaded > limitBytes) {
       truncated = true;
       break;
@@ -113,15 +108,10 @@ export async function readBody(
   return { bytes, truncated };
 }
 
-/** fetch with the standard network-error wording shared by both clients. */
-export async function networkFetch(
+export function networkFetch(
   url: URL | string,
   init: RequestInit,
   downloading: boolean,
 ): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (e) {
-    failNetwork(e, downloading);
-  }
+  return fetch(url, init).catch((e) => failNetwork(e, downloading));
 }
