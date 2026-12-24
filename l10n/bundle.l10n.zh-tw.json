@@ -70,6 +70,7 @@
   "Folders are created by uploading into the folder path": "資料夾會隨上傳自動建立；請將檔案上傳到新資料夾路徑",
   "Force Overwrite": "強制覆蓋",
   "Invalid or missing API key": "API Key 無效或缺失",
+  "Load More": "載入更多",
   "Modified: {0}": "修改時間：{0}",
   "Network error while downloading: {0}": "下載時發生網路錯誤：{0}",
   "Network error: {0}": "網路錯誤：{0}",

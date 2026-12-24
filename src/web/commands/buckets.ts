@@ -70,6 +70,10 @@ export function registerBucketCommands(
 
     reg("cube.clearDefaultBucket", () => setDefault(undefined)),
 
+    reg("cube.loadMore", (node: Extract<CubeNode, { kind: "more" }>) =>
+      tree.loadMore(node),
+    ),
+
     reg("cube.setBucketAsDefault", async (node?: CubeNode) => {
       if (node?.kind !== "bucket") return;
       const backend = registry

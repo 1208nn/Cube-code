@@ -53,6 +53,10 @@ export class DirListCache<T> {
     return pending;
   }
 
+  get(key: string): T | undefined {
+    return this.cache.get(key);
+  }
+
   // Drops the listing, its ancestors, and the bucket root: stale parents
   // would hide new files.
   invalidate(backendId: string, bucket: string, location: string): void {

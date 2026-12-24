@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { AuthError } from "../backends/errors";
-import type { FileMeta } from "../types";
+import type { FileListPage, FileMeta } from "../types";
 import type { BackendRegistry } from "../backends/registry";
 import {
   getDefaultBackend,
@@ -25,7 +25,8 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   >();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
-  private readonly listings = new DirListCache<FileMeta[]>();
+  private readonly listings = new DirListCache<FileListPage>();
+  private readonly loadingMore = new Set<string>();
 
   constructor(
     private readonly registry: BackendRegistry,
@@ -66,19 +67,50 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       }
     }
     if (node.kind === "backend") return this.listBuckets(node.backendId);
-    if (node.kind === "file") return [];
+    if (node.kind === "file" || node.kind === "more") return [];
     const location = node.kind === "bucket" ? "" : node.key.replace(/\/$/, "");
-    const metas = await this.listings.list(
-      dirCacheKey(node.backendId, node.bucket, location),
+    const cacheKey = dirCacheKey(node.backendId, node.bucket, location);
+    const listing = await this.listings.list(cacheKey, async () => {
+      const backend = this.registry.get(node.backendId);
       // A backend removed mid-listing simply yields no children.
-      async () => {
-        const backend = this.registry.get(node.backendId);
-        return backend ? backend.listFiles(node.bucket, location) : [];
-      },
-    );
-    return metas.map((meta) =>
+      if (!backend) return { metas: [] };
+      return backend.listFilesPage
+        ? backend.listFilesPage(node.bucket, location)
+        : { metas: await backend.listFiles(node.bucket, location) };
+    });
+    const children: CubeNode[] = listing.metas.map((meta) =>
       this.metaToNode(node.backendId, node.bucket, location, meta),
     );
+    if (listing.nextToken)
+      children.push({
+        kind: "more",
+        backendId: node.backendId,
+        bucket: node.bucket,
+        location,
+      });
+    return children;
+  }
+
+  async loadMore(node: Extract<CubeNode, { kind: "more" }>): Promise<void> {
+    const { backendId, bucket, location } = node;
+    const backend = this.registry.get(backendId);
+    const listPage = backend?.listFilesPage?.bind(backend);
+    const key = dirCacheKey(backendId, bucket, location);
+    if (!listPage || this.loadingMore.has(key)) return;
+    this.loadingMore.add(key);
+    try {
+      const listing = await this.listings.list(key, () =>
+        listPage(bucket, location),
+      );
+      if (!listing.nextToken) return;
+      const page = await listPage(bucket, location, listing.nextToken);
+      if (this.listings.get(key) !== listing) return;
+      listing.metas.push(...page.metas);
+      listing.nextToken = page.nextToken;
+      this._onDidChangeTreeData.fire();
+    } finally {
+      this.loadingMore.delete(key);
+    }
   }
 
   // A backend removed while a refresh is in flight simply yields no children.
@@ -110,6 +142,20 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
   }
 
   getTreeItem(node: CubeNode): vscode.TreeItem {
+    if (node.kind === "more") {
+      const item = new vscode.TreeItem(
+        t("Load More"),
+        vscode.TreeItemCollapsibleState.None,
+      );
+      item.contextValue = "more";
+      item.iconPath = new vscode.ThemeIcon("chevron-down");
+      item.command = {
+        command: "cube.loadMore",
+        title: t("Load More"),
+        arguments: [node],
+      };
+      return item;
+    }
     const uri = nodeUri(node);
     if (node.kind !== "file") {
       const [icon, contextValue] = TREE_SPEC[node.kind];

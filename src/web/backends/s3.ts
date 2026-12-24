@@ -1,5 +1,10 @@
 import * as vscode from "vscode";
-import type { FileMeta, FileMetaType, StorageBackend } from "../types";
+import type {
+  FileListPage,
+  FileMeta,
+  FileMetaType,
+  StorageBackend,
+} from "../types";
 import { ApiError, AuthError, ConfigError } from "./errors";
 import { networkFetch, readBody, requestXhr } from "./http";
 import type { S3Credentials } from "./sigv4";
@@ -164,56 +169,67 @@ export class S3Client implements StorageBackend {
   }
 
   async listFiles(bucket: string, location: string): Promise<FileMeta[]> {
-    // The query is built with the same encoder as the SigV4 canonical query:
-    // URLSearchParams would send spaces as '+', which the server would sign
-    // differently than the '%20' form.
-    const baseParams: [string, string][] = [
-      ["list-type", "2"],
-      ["delimiter", "/"],
-    ];
-    if (location) baseParams.push(["prefix", `${location}/`]);
-
     const metas: FileMeta[] = [];
     let token: string | undefined;
     do {
-      const params = [...baseParams];
-      if (token) params.push(["continuation-token", token]);
-      const search = params
-        .map(([k, v]) => `${awsUriEncode(k)}=${awsUriEncode(v)}`)
-        .join("&");
-      const url = new URL(
-        `${this.endpoint()}/${awsUriEncode(bucket)}?${search}`,
-      );
-      const resp = await this.signedFetch("GET", url);
-      await this.assertOk(resp);
-      const xml = await resp.text();
-      for (const block of xmlBlocks(xml, "Contents")) {
-        const key = xmlText(block, "Key");
-        if (!key) continue;
-        const name = key.slice(key.lastIndexOf("/") + 1);
-        metas.push({
-          name,
-          type: metaType(name),
-          size: Number(xmlText(block, "Size")) || 0,
-          last_modified: xmlText(block, "LastModified"),
-          object_key: key,
-        });
-      }
-      for (const block of xmlBlocks(xml, "CommonPrefixes")) {
-        const key = xmlText(block, "Prefix");
-        const name = key.replace(/\/$/, "");
-        if (!name) continue;
-        metas.push({
-          name: name.slice(name.lastIndexOf("/") + 1),
-          type: "dir",
-          size: 0,
-          last_modified: "",
-          object_key: key,
-        });
-      }
-      token = xmlText(xml, "NextContinuationToken") || undefined;
+      const page = await this.listFilesPage(bucket, location, token);
+      metas.push(...page.metas);
+      token = page.nextToken;
     } while (token);
     return metas;
+  }
+
+  async listFilesPage(
+    bucket: string,
+    location: string,
+    token?: string,
+  ): Promise<FileListPage> {
+    // The query is built with the same encoder as the SigV4 canonical query:
+    // URLSearchParams would send spaces as '+', which the server would sign
+    // differently than the '%20' form.
+    const params: [string, string][] = [
+      ["list-type", "2"],
+      ["delimiter", "/"],
+    ];
+    if (location) params.push(["prefix", `${location}/`]);
+    if (token) params.push(["continuation-token", token]);
+
+    const search = params
+      .map(([k, v]) => `${awsUriEncode(k)}=${awsUriEncode(v)}`)
+      .join("&");
+    const url = new URL(`${this.endpoint()}/${awsUriEncode(bucket)}?${search}`);
+    const resp = await this.signedFetch("GET", url);
+    await this.assertOk(resp);
+    const xml = await resp.text();
+    const metas: FileMeta[] = [];
+    for (const block of xmlBlocks(xml, "Contents")) {
+      const key = xmlText(block, "Key");
+      if (!key) continue;
+      const name = key.slice(key.lastIndexOf("/") + 1);
+      metas.push({
+        name,
+        type: metaType(name),
+        size: Number(xmlText(block, "Size")) || 0,
+        last_modified: xmlText(block, "LastModified"),
+        object_key: key,
+      });
+    }
+    for (const block of xmlBlocks(xml, "CommonPrefixes")) {
+      const key = xmlText(block, "Prefix");
+      const name = key.replace(/\/$/, "");
+      if (!name) continue;
+      metas.push({
+        name: name.slice(name.lastIndexOf("/") + 1),
+        type: "dir",
+        size: 0,
+        last_modified: "",
+        object_key: key,
+      });
+    }
+    return {
+      metas,
+      nextToken: xmlText(xml, "NextContinuationToken") || undefined,
+    };
   }
 
   async upload(

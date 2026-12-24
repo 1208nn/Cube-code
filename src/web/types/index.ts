@@ -9,6 +9,11 @@ export interface FileMeta {
   object_key: string;
 }
 
+export interface FileListPage {
+  metas: FileMeta[];
+  nextToken?: string;
+}
+
 export type BackendType = "cube" | "s3";
 
 export interface BackendConfig {
@@ -39,6 +44,11 @@ export interface StorageBackend {
   readonly id: string;
   listBuckets(): Promise<string[]>;
   listFiles(bucket: string, location: string): Promise<FileMeta[]>;
+  listFilesPage?(
+    bucket: string,
+    location: string,
+    token?: string,
+  ): Promise<FileListPage>;
   /** Final object key when the backend reports it (Cube may rename to
    *  UUID/WebP), undefined otherwise (S3). */
   upload(

@@ -34,7 +34,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
   ): Promise<void> {
     // Our own drag is not an upload; a backend group is not an upload target.
     if (dataTransfer.get(CubeDragDropController.TREE_MIME)) return;
-    if (!target || target.kind === "backend") {
+    if (!target || target.kind === "backend" || target.kind === "more") {
       await vscode.window.showWarningMessage(
         t("Cube: Drop files onto a bucket, folder, or file to upload."),
       );
@@ -97,7 +97,10 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       CubeDragDropController.TREE_MIME,
       new vscode.DataTransferItem(source),
     );
-    const uriList = source.map(nodeUriString).join("\r\n");
+    const uriList = source
+      .filter((n) => n.kind !== "more")
+      .map(nodeUriString)
+      .join("\r\n");
     if (uriList)
       dataTransfer.set("text/uri-list", new vscode.DataTransferItem(uriList));
   }
