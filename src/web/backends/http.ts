@@ -9,11 +9,10 @@ const abortError = () => new DOMException("Aborted", "AbortError");
 function failNetwork(e: unknown, downloading: boolean): never {
   if (isAbortError(e)) throw e;
   const message = e instanceof Error ? e.message : String(e);
-  throw new Error(
-    downloading
-      ? vscode.l10n.t("Network error while downloading: {0}", message)
-      : vscode.l10n.t("Network error: {0}", message),
-  );
+  const key = downloading
+    ? "Network error while downloading: {0}"
+    : "Network error: {0}";
+  throw new Error(t(key, message));
 }
 
 // XHR is the only browser API that reports upload progress; fetch cannot.
@@ -27,7 +26,6 @@ export function requestXhr(
   return new Promise<Response>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     // Stall watchdog, not a hard timeout: slow-but-flowing uploads survive.
-    const STALL_MS = 60_000;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     let stalled = false;
     const arm = () => {
@@ -35,7 +33,7 @@ export function requestXhr(
       watchdog = setTimeout(() => {
         stalled = true;
         xhr.abort();
-      }, STALL_MS);
+      }, 60_000);
     };
     xhr.open(init?.method ?? "POST", url.toString());
     headers.forEach((value, name) => xhr.setRequestHeader(name, value));

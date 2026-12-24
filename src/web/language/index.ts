@@ -18,10 +18,6 @@ export function registerLanguageFeatures(
   // Regex scanning is language-independent; "file" excludes virtual/untitled docs.
   const selector: vscode.DocumentSelector = [{ scheme: "file" }];
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const cancel = (key: string) => {
-    clearTimeout(timers.get(key));
-    timers.delete(key);
-  };
 
   function validateNow(document: vscode.TextDocument): void {
     if (document.uri.scheme !== "file") return;
@@ -38,31 +34,28 @@ export function registerLanguageFeatures(
     for (const doc of vscode.workspace.textDocuments) validateNow(doc);
   }
 
-  function validateDebounced(document: vscode.TextDocument): void {
-    const key = document.uri.toString();
-    cancel(key);
-    timers.set(
-      key,
-      setTimeout(() => {
-        timers.delete(key);
-        validateNow(document);
-      }, DEBOUNCE_MS),
-    );
-  }
-
   return [
     collection,
     ...registerProviders(deps, selector),
     vscode.workspace.onDidOpenTextDocument(validateNow),
-    vscode.workspace.onDidChangeTextDocument((e) =>
-      validateDebounced(e.document),
-    ),
-    vscode.workspace.onDidSaveTextDocument(validateNow),
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      const key = e.document.uri.toString();
+      clearTimeout(timers.get(key));
+      timers.set(
+        key,
+        setTimeout(() => {
+          timers.delete(key);
+          validateNow(e.document);
+        }, DEBOUNCE_MS),
+      );
+    }),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (editor) validateNow(editor.document);
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      cancel(doc.uri.toString());
+      const key = doc.uri.toString();
+      clearTimeout(timers.get(key));
+      timers.delete(key);
       collection.delete(doc.uri);
     }),
     // Debounced validations must not fire after deactivation.

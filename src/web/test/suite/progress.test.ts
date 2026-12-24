@@ -77,13 +77,26 @@ suite("withTransfer", () => {
 });
 
 suite("withFileProgress", () => {
-  test("weights byte progress across files and stops early", async () => {
+  const runWithReports = (
+    items: string[],
+    run: (
+      s: string,
+      onProgress: (loaded: number, total: number) => void,
+    ) => Promise<boolean>,
+  ) => {
     const reports: { increment?: number; message?: string }[] = [];
-    const done = await withFileProgress(
-      { report: (v) => reports.push(v) },
-      ["a", "b", "c"],
+    return withFileProgress(
+      { report: (r) => reports.push(r) },
+      items,
       (s) => s,
-      async (s, _label, onProgress) => {
+      (s, _label, onProgress) => run(s, onProgress),
+    ).then((done) => ({ done, reports }));
+  };
+
+  test("weights byte progress across files and stops early", async () => {
+    const { done, reports } = await runWithReports(
+      ["a", "b", "c"],
+      async (s, onProgress) => {
         onProgress(5, 10);
         return s !== "b";
       },
@@ -97,26 +110,20 @@ suite("withFileProgress", () => {
   });
 
   test("caps byte progress within the current file's share", async () => {
-    const increments: number[] = [];
-    await withFileProgress(
-      { report: ({ increment }) => increments.push(increment ?? 0) },
+    const { reports } = await runWithReports(
       ["a", "b"],
-      (s) => s,
-      async (_s, _label, onProgress) => {
+      async (_s, onProgress) => {
         onProgress(20, 10);
         return true;
       },
     );
-    assert.ok(increments.every((n) => n <= 50));
+    assert.ok(reports.every((r) => (r.increment ?? 0) <= 50));
   });
 
   test("reports received bytes only when the total is unknown", async () => {
-    const reports: { increment?: number; message?: string }[] = [];
-    const done = await withFileProgress(
-      { report: (v) => reports.push(v) },
+    const { done, reports } = await runWithReports(
       ["a"],
-      (s) => s,
-      async (_s, _label, onProgress) => {
+      async (_s, onProgress) => {
         onProgress(2048, 0);
         return true;
       },
@@ -126,16 +133,10 @@ suite("withFileProgress", () => {
   });
 
   test("throttles byte messages to percentage changes when total is known", async () => {
-    const reports: { increment?: number; message?: string }[] = [];
-    await withFileProgress(
-      { report: (v) => reports.push(v) },
-      ["a"],
-      (s) => s,
-      async (_s, _label, onProgress) => {
-        for (let n = 1; n <= 100; n++) onProgress(n, 10000);
-        return true;
-      },
-    );
+    const { reports } = await runWithReports(["a"], async (_s, onProgress) => {
+      for (let n = 1; n <= 100; n++) onProgress(n, 10000);
+      return true;
+    });
     // 100 byte updates collapse to two percentage changes plus the final report.
     const byteMessages = reports.filter((r) => r.message?.includes("/"));
     assert.ok(byteMessages.length <= 3);

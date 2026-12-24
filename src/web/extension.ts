@@ -71,6 +71,11 @@ export async function activate(
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
+        e.affectsConfiguration("cube-oss.webp.convert") ||
+        e.affectsConfiguration("cube-oss.filename.uuid")
+      )
+        syncToggleContextKeys();
+      if (
         e.affectsConfiguration("cube-oss.backend.entries") ||
         e.affectsConfiguration("cube-oss.backend.types") ||
         e.affectsConfiguration("cube-oss.backend.regions")

@@ -3,7 +3,6 @@ import {
   getDefaultBackend,
   getDefaultBucketRef,
   setContext,
-  syncToggleContextKeys,
   updateSetting,
   workspaceTarget,
 } from "../state";
@@ -13,10 +12,7 @@ import { confirmModal, type CommandContext } from "./shared";
 
 const { t } = vscode.l10n;
 
-// The view title mirrors the workspace default bucket, and menu `when`
-// clauses read the same state via a context key. Single-view containers
-// merge the pane header into the container title ("Cube OSS: <title>")
-// and render only `title` — `TreeView.description` is ignored there.
+// Single-view containers render only TreeView.title and ignore description.
 const syncDefaultBucket = (ctx: CommandContext) => {
   const { registry, treeView } = ctx;
   const viewTitle = treeView.title;
@@ -30,11 +26,6 @@ const syncDefaultBucket = (ctx: CommandContext) => {
   run();
   ctx.context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (
-        e.affectsConfiguration("cube-oss.webp.convert") ||
-        e.affectsConfiguration("cube-oss.filename.uuid")
-      )
-        syncToggleContextKeys();
       if (
         e.affectsConfiguration("cube-oss.default.bucket") ||
         e.affectsConfiguration("cube-oss.default.backend")
@@ -58,13 +49,11 @@ export function registerConfigCommands(
     return vscode.window.showInformationMessage(message);
   };
 
-  // Tree commands accept a backend node; palette invocations pick one instead.
   const pickBackendTarget = async (node?: CubeNode) =>
     node?.kind === "backend"
       ? registry.list().find((b) => b.id === node.backendId)
       : await pickBackend();
 
-  // No backend yet: the add flow asks for URL and key in one go.
   const pickBackendOrAdd = async (pick = pickBackend) => {
     if (!registry.list().length) {
       await vscode.commands.executeCommand("cube.addBackend");
@@ -84,7 +73,6 @@ export function registerConfigCommands(
       password: true,
     });
 
-  // Both add and update ask for the backend URL; S3 wording differs.
   const askUrl = (title: string, isS3: boolean, value?: string) =>
     ask({
       title,
@@ -98,31 +86,39 @@ export function registerConfigCommands(
   const askS3Credentials = async (
     name: string,
   ): Promise<S3Credentials | undefined> => {
-    const accessKeyId = await ask({
-      title: t("Cube: Set API Key"),
-      prompt: t("Enter the S3 access key ID for backend {0}", name),
-      validateInput: (v) =>
-        v.trim() ? undefined : t("The access key ID cannot be empty"),
-    });
-    if (!accessKeyId?.trim()) return undefined;
-    const secretAccessKey = await ask({
-      title: t("Cube: Set API Key"),
-      prompt: t("Enter the S3 secret access key for backend {0}", name),
-      password: true,
-      validateInput: (v) =>
-        v.trim() ? undefined : t("The secret access key cannot be empty"),
-    });
-    if (!secretAccessKey?.trim()) return undefined;
-    const sessionToken = await ask({
-      title: t("Cube: Set API Key"),
-      prompt: t("S3 session token for {0}; leave empty if not used", name),
-      password: true,
-    });
-    if (sessionToken === undefined) return undefined;
+    const fields = [
+      {
+        prompt: t("Enter the S3 access key ID for backend {0}", name),
+        emptyError: t("The access key ID cannot be empty"),
+      },
+      {
+        prompt: t("Enter the S3 secret access key for backend {0}", name),
+        password: true,
+        emptyError: t("The secret access key cannot be empty"),
+      },
+      {
+        prompt: t("S3 session token for {0}; leave empty if not used", name),
+        password: true,
+      },
+    ];
+    const values: string[] = [];
+    for (const { prompt, password, emptyError } of fields) {
+      const v = await ask({
+        title: t("Cube: Set API Key"),
+        prompt,
+        password,
+        validateInput: emptyError
+          ? (s) => (s.trim() ? undefined : emptyError)
+          : undefined,
+      });
+      if (v === undefined || (emptyError && !v.trim())) return undefined;
+      values.push(v.trim());
+    }
+    const [accessKeyId, secretAccessKey, sessionToken] = values;
     return {
-      accessKeyId: accessKeyId.trim(),
-      secretAccessKey: secretAccessKey.trim(),
-      ...(sessionToken.trim() && { sessionToken: sessionToken.trim() }),
+      accessKeyId,
+      secretAccessKey,
+      ...(sessionToken && { sessionToken }),
     };
   };
 
@@ -299,26 +295,18 @@ export function registerSettingsCommands(
   ctx: CommandContext,
 ): vscode.Disposable[] {
   const { reg } = ctx;
-
-  const setBool = async (key: string, value: boolean): Promise<void> => {
-    await updateSetting(key, value);
-    syncToggleContextKeys();
-  };
-
   return [
-    // Each toggle shows only while the opposite mode is active, so clicking
-    // switches the mode and the menu re-renders.
-    reg("cube.setFilenameKeep", () => setBool("filename.uuid", false)),
-    reg("cube.setFilenameRandom", () => setBool("filename.uuid", true)),
-    reg("cube.setFormatWebp", () => setBool("webp.convert", true)),
-    reg("cube.setFormatKeep", () => setBool("webp.convert", false)),
+    reg("cube.setFilenameKeep", () => updateSetting("filename.uuid", false)),
+    reg("cube.setFilenameRandom", () => updateSetting("filename.uuid", true)),
+    reg("cube.setFormatWebp", () => updateSetting("webp.convert", true)),
+    reg("cube.setFormatKeep", () => updateSetting("webp.convert", false)),
 
-    reg("cube.openSettings", async () => {
-      await vscode.commands.executeCommand(
+    reg("cube.openSettings", () =>
+      vscode.commands.executeCommand(
         "workbench.action.openSettings",
         `@ext:${ctx.context.extension.id}`,
-      );
-    }),
+      ),
+    ),
   ];
 }
 // #endregion

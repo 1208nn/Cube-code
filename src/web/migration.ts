@@ -120,7 +120,6 @@ export async function migrateLegacyBackend(
   }
 }
 
-/** Entry point called on activation: runs all migrations in order. */
 export async function runMigrations(
   secrets: Pick<vscode.SecretStorage, "get" | "store" | "delete">,
 ): Promise<void> {

@@ -24,11 +24,11 @@ export const getBackends = (): BackendConfig[] => {
   const cfg = vscode.workspace.getConfiguration("cube-oss");
   const raw = cfg.get<unknown>("backend.entries");
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
-  const cdnMap =
-    cfg.get<Record<string, string | undefined>>("backend.cdn") ?? {};
-  const typeMap = cfg.get<Record<string, unknown>>("backend.types") ?? {};
-  const regionMap = cfg.get<Record<string, unknown>>("backend.regions") ?? {};
-  const trimmed = (v: unknown) =>
+  const mapOf = (key: string) => cfg.get<Record<string, unknown>>(key) ?? {};
+  const typeMap = mapOf("backend.types");
+  const regionMap = mapOf("backend.regions");
+  const cdnMap = mapOf("backend.cdn");
+  const str = (v: unknown) =>
     typeof v === "string" && v.trim() ? v.trim() : undefined;
   return Object.entries(raw as Record<string, unknown>)
     .filter(
@@ -39,11 +39,9 @@ export const getBackends = (): BackendConfig[] => {
       id: backendIdFromUrl(url),
       name,
       url,
-      // Missing type is the schema-documented default (a Cube backend).
       type: typeMap[url] === "s3" ? "s3" : "cube",
-      // Settings JSON may hold anything; tolerate garbage like entries do.
-      region: trimmed(regionMap[url]),
-      cdn: trimmed(cdnMap[url]),
+      region: str(regionMap[url]),
+      cdn: str(cdnMap[url]),
     }));
 };
 

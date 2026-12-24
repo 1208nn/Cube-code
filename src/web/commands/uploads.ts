@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { joinKey } from "../util";
 import { getDefaultBucketRef } from "../state";
 import type { CubeNode } from "../tree";
 import { fileItems, uploadFiles } from "../upload";
@@ -35,10 +36,8 @@ export function registerUploadCommands(
     return { backendId: backend.id, bucket, location: "" };
   };
 
-  const uploadFilesLocal = (
-    backendId: string,
-    bucket: string,
-    location: string,
+  const uploadLocal = (
+    { backendId, bucket, location }: Dest,
     uris: vscode.Uri[],
   ): Promise<void> =>
     uploadFiles(
@@ -60,24 +59,23 @@ export function registerUploadCommands(
     reg("cube.uploadFile", async (node?: CubeNode) => {
       const resolved = await resolveBucketLocation(node);
       if (!resolved) return;
-      const { backendId, bucket, location } = resolved;
       const uris = await pickLocalFiles(
-        t("Upload to {0}", `${bucket}${location ? `/${location}` : ""}`),
+        t("Upload to {0}", joinKey(resolved.bucket, resolved.location)),
       );
       if (!uris?.length) return;
-      await uploadFilesLocal(backendId, bucket, location, uris);
+      await uploadLocal(resolved, uris);
     }),
 
     // Backend has no mkdir; the folder is created by uploading into its path.
     reg("cube.newFolder", async (node?: CubeNode) => {
       const resolved = await resolveBucketLocation(node);
       if (!resolved) return;
-      const { backendId, bucket, location: base } = resolved;
+      const base = joinKey(resolved.bucket, resolved.location);
       const name = await vscode.window.showInputBox({
         title: t("Cube: New Folder"),
         prompt: t(
           "Create a folder under {0} (created with the uploaded files)",
-          `${bucket}/${base ? `${base}/` : ""}`,
+          `${base}/`,
         ),
         validateInput: (v) => {
           if (!v.trim()) return t("Folder name cannot be empty");
@@ -86,13 +84,12 @@ export function registerUploadCommands(
         },
       });
       if (name === undefined) return;
-      const location = base ? `${base}/${name.trim()}` : name.trim();
-
+      const location = joinKey(resolved.location, name.trim());
       const uris = await pickLocalFiles(
-        t("Upload to new folder {0}", `${bucket}/${location}`),
+        t("Upload to new folder {0}", `${resolved.bucket}/${location}`),
       );
       if (!uris?.length) return;
-      await uploadFilesLocal(backendId, bucket, location, uris);
+      await uploadLocal({ ...resolved, location }, uris);
     }),
   ];
 }

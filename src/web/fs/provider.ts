@@ -227,11 +227,6 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const backend = this.backend(uri);
     const location = parentLocation(objKey);
     const fileName = baseName(objKey);
-    const upload = (data: Uint8Array) =>
-      backend.upload(bucket, location, fileName, data, {
-        convertWebp: false,
-        useUuid: false,
-      });
 
     for (;;) {
       // Newest draft wins: a save during the upload replaces the content and
@@ -239,7 +234,10 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
       const { draft } = entry;
       if (!draft) return;
       try {
-        await upload(draft);
+        await backend.upload(bucket, location, fileName, draft, {
+          convertWebp: false,
+          useUuid: false,
+        });
       } catch (e) {
         // The backend rejects an existing key with FileAlreadyExists.
         if (!(e instanceof ApiError && e.code === ApiCode.FileAlreadyExists))

@@ -8,46 +8,24 @@ import {
   withFileProgress,
   withTransfer,
 } from "../util";
-import {
-  confirmModal,
-  type CommandFn,
-  type CommandContext,
-  type Dest,
-} from "./shared";
+import { confirmModal, type CommandFn, type CommandContext } from "./shared";
 
 const { t: l10n } = vscode.l10n;
 
 export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
   const { reg, registry, backendFor, treeView, invalidate } = ctx;
 
-  // Track last selection: keybindings pass no args and selection can be empty.
-  // #region Helpers
-  let currentSelection: readonly CubeNode[] = [];
-  ctx.context.subscriptions.push(
-    treeView.onDidChangeSelection((e) => {
-      currentSelection = e.selection;
-    }),
-  );
-
-  // Context menus pass (clickedItem, allSelected); keybindings/palette use the tracked fallback.
-  const selectedFileNodes = (node?: CubeNode, nodes?: readonly CubeNode[]) => {
-    const picked = nodes?.length
-      ? nodes
-      : node
-        ? [node]
-        : currentSelection.length
-          ? currentSelection
-          : treeView.selection;
-    return picked.filter(
+  // Context menus pass (clickedItem, allSelected); keybindings/palette fall back to selection.
+  const selectedFileNodes = (node?: CubeNode, nodes?: readonly CubeNode[]) =>
+    (nodes?.length ? nodes : node ? [node] : treeView.selection).filter(
       (n): n is Extract<CubeNode, { kind: "file" }> => n.kind === "file",
     );
-  };
 
   const onFiles = (
     name: string,
     fn: (targets: Extract<CubeNode, { kind: "file" }>[]) => Promise<void>,
   ) =>
-    reg(name, async (node: CubeNode, nodes?: readonly CubeNode[]) =>
+    reg(name, (node: CubeNode, nodes?: readonly CubeNode[]) =>
       fn(selectedFileNodes(node, nodes)),
     );
 
@@ -94,12 +72,10 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
     onProgress: (loaded: number, total: number) => void,
     signal: AbortSignal,
   ): Promise<boolean> => {
-    // Relative sub-paths (multi-select) need the parent folder to exist first.
-    const idx = target.path.lastIndexOf("/");
-    if (idx > 0)
-      await vscode.workspace.fs.createDirectory(
-        target.with({ path: target.path.slice(0, idx) }),
-      );
+    const dir = target.with({
+      path: target.path.slice(0, target.path.lastIndexOf("/")),
+    });
+    if (dir.path) await vscode.workspace.fs.createDirectory(dir);
     const { bytes } = await backendFor(t.backendId).download(
       t.bucket,
       nodeKey(t),
@@ -227,7 +203,6 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 
       const trimmedNewName = newName.trim();
 
-      // The server rejects overwrites; confirm before the destructive delete.
       const targetKey = joinKey(location, trimmedNewName);
       const siblings = await backend
         .listFiles(t.bucket, location)
@@ -237,20 +212,20 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
           m.object_key === targetKey ||
           (m.type !== "dir" && m.name === trimmedNewName),
       );
-      if (conflict) {
-        const confirm = await confirmModal(
+      if (
+        conflict &&
+        !(await confirmModal(
           l10n("A file named {0} already exists. Replace it?", trimmedNewName),
           l10n("Replace"),
-        );
-        if (!confirm) return;
-      }
+        ))
+      )
+        return;
 
       try {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: l10n("Cube: Renaming {0} to {1}", oldName, trimmedNewName),
-            cancellable: false,
           },
           async () => {
             const { bytes: data } = await backend.download(t.bucket, oldKey);
@@ -283,38 +258,32 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
         l10n("Delete"),
       );
       if (!confirm) return;
-      // Parts ride as the value: re-decoding the key would truncate a bucket name containing "::".
-      const invalids = new Map<string, Dest>();
       const deleted: typeof targets = [];
       try {
         await vscode.window.withProgress(
           {
             location: vscode.ProgressLocation.Notification,
             title: l10n("Cube: Deleting {0} files", targets.length),
-            cancellable: false,
           },
           async (progress) => {
             const step = 100 / targets.length;
             for (const t of targets) {
               progress.report({ message: t.meta.name });
-              const key = nodeKey(t);
-              await backendFor(t.backendId).delete(t.bucket, key);
+              await backendFor(t.backendId).delete(t.bucket, nodeKey(t));
               deleted.push(t);
-              const location = parentLocation(key);
-              invalids.set(dirCacheKey(t.backendId, t.bucket, location), {
-                backendId: t.backendId,
-                bucket: t.bucket,
-                location,
-              });
               progress.report({ increment: step });
             }
           },
         );
       } finally {
-        // A mid-batch failure must not leave already-deleted files in the
-        // tree or their editors open.
-        for (const { backendId, bucket, location } of invalids.values())
-          invalidate(backendId, bucket, location);
+        const seen = new Set<string>();
+        for (const t of deleted) {
+          const location = parentLocation(nodeKey(t));
+          const key = dirCacheKey(t.backendId, t.bucket, location);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          invalidate(t.backendId, t.bucket, location);
+        }
         await closeDeletedTabs(deleted);
       }
       await vscode.window.showInformationMessage(

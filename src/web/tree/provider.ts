@@ -113,7 +113,6 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     }
   }
 
-  // A backend removed while a refresh is in flight simply yields no children.
   private async listBuckets(backendId: string): Promise<CubeNode[]> {
     const backend = this.registry.get(backendId);
     if (!backend) return [];

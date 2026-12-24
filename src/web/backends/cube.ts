@@ -57,10 +57,8 @@ export class CubeClient implements StorageBackend {
     const resp = onUploadProgress
       ? await requestXhr(url, init, headers, signal, onUploadProgress)
       : await networkFetch(url, { ...init, headers, signal }, false);
-    let wrap: CommonRespWrap<T> | undefined;
-    try {
-      wrap = JSON.parse(await resp.text()) as CommonRespWrap<T>;
-    } catch {}
+    const wrap = (await resp.json().catch(() => undefined)) as
+      CommonRespWrap<T> | undefined;
     if (!wrap)
       throw new ApiError(
         t("Request failed (code {0})", resp.status),

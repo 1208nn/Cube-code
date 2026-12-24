@@ -77,25 +77,21 @@ export function refPrefix(
   matchers: RefMatcher[],
 ): RefPrefix | undefined {
   // The matcher prefix ending nearest the cursor names the ref being typed.
-  let best: { prefix: string; end: number } | undefined;
+  let end = -1;
   for (const m of matchers) {
-    if (!m.prefix) continue;
-    const at = lineText.lastIndexOf(m.prefix);
-    if (at === -1) continue;
-    const end = at + m.prefix.length;
-    if (!best || end > best.end) best = { prefix: m.prefix, end };
+    const at = m.prefix ? lineText.lastIndexOf(m.prefix) : -1;
+    if (at !== -1) end = Math.max(end, at + m.prefix!.length);
   }
-  if (!best) return undefined;
-  const rest = lineText.slice(best.end);
+  if (end < 0) return undefined;
+  const rest = lineText.slice(end);
   if (/[\s"'()<>]/.test(rest)) return undefined;
-  const slash = rest.indexOf("/");
-  if (slash === -1) return { bucket: "", dir: "", partial: rest };
-  const remainder = rest.slice(slash + 1);
-  const lastSlash = remainder.lastIndexOf("/");
+  const firstSlash = rest.indexOf("/");
+  if (firstSlash === -1) return { bucket: "", dir: "", partial: rest };
+  const lastSlash = rest.lastIndexOf("/");
   return {
-    bucket: decode(rest.slice(0, slash)),
-    dir: lastSlash === -1 ? "" : decode(remainder.slice(0, lastSlash)),
-    partial: remainder.slice(lastSlash + 1),
+    bucket: decode(rest.slice(0, firstSlash)),
+    dir: decode(rest.slice(firstSlash + 1, lastSlash)),
+    partial: rest.slice(lastSlash + 1),
   };
 }
 
@@ -104,13 +100,14 @@ export function refPrefix(
 // #region Backend resolution
 type StatResult = { backend: StorageBackend; stat: vscode.FileStat };
 
+const candidateIds = (deps: LanguageDeps, backendId?: string): string[] =>
+  backendId ? [backendId] : deps.registry.list().map((b) => b.id);
+
 /** Owned refs try only their backend; ownerless (custom pattern) ones try each.
  * Throws the last error; no candidate at all = unconfigured (ConfigError). */
 async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   let lastError: Error | undefined;
-  const ids = ref.backendId
-    ? [ref.backendId]
-    : deps.registry.list().map((b) => b.id);
+  const ids = candidateIds(deps, ref.backendId);
   for (const id of ids) {
     // List was read before the first await; a backend may have been removed since.
     const backend = deps.registry.get(id);
@@ -130,9 +127,7 @@ async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
 }
 
 // #endregion
-// Short-lived stat memo: hover/links/definition/validation would otherwise
-// re-stat the same reference many times per minute. invalidateStatCache
-// clears it wholesale, so individual entries only need the TTL expiry.
+// Shared stat memo; invalidateStatCache clears it wholesale.
 const STAT_TTL = 30_000;
 const statMemo = new TtlMemo<StatResult>(STAT_TTL);
 
@@ -143,7 +138,6 @@ function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   return statMemo.get(cacheKey, () => statRef(deps, ref));
 }
 
-/** Owned refs link directly; ownerless ones resolve to the backend that has the file. */
 async function refUri(
   deps: LanguageDeps,
   ref: CubeRef,
@@ -161,22 +155,19 @@ async function completionEntries(
   parsed: RefPrefix,
 ): Promise<{ name: string; isDir: boolean }[]> {
   if (!parsed.bucket) {
-    const buckets = new Set<string>();
-    for (const { id } of deps.registry.list())
-      try {
-        // list() and get() are both synchronous, so a listed backend always resolves.
-        for (const bucket of await deps.registry.get(id)!.listBuckets())
-          buckets.add(bucket);
-      } catch {}
-    return [...buckets].map((name) => ({ name, isDir: true }));
+    const lists = await Promise.all(
+      deps.registry.list().map((b) =>
+        deps.registry
+          .get(b.id)!
+          .listBuckets()
+          .catch(() => [] as string[]),
+      ),
+    );
+    return [...new Set(lists.flat())].map((name) => ({ name, isDir: true }));
   }
-  // The ref nearest the cursor names its backend; ownerless
-  // (custom pattern) refs try each backend.
   const refs = extractRefs(lineText, matchers);
   const backendId = refs[refs.length - 1]?.backendId;
-  const candidates = backendId
-    ? [backendId]
-    : deps.registry.list().map((b) => b.id);
+  const candidates = candidateIds(deps, backendId);
   for (const id of candidates)
     try {
       const entries = await vscode.workspace.fs.readDirectory(
@@ -272,28 +263,23 @@ export function registerProviders(
         md.appendMarkdown("**");
         md.appendText(ref.key.split("/").pop()!);
         md.appendMarkdown("**\n\n");
+        const statRes = await statRefCached(deps, ref).catch(() => undefined);
         // Keep the owning backend even when stat fails: fileUrl still works.
-        let backend = ref.backendId
-          ? deps.registry.get(ref.backendId)
-          : undefined;
-        let stat: vscode.FileStat | undefined;
-        try {
-          ({ backend, stat } = await statRefCached(deps, ref));
-        } catch {
-          // Ownerless and found nowhere: degrade to a name-only hover.
-        }
-        try {
-          const url = backend?.fileUrl(ref.bucket, ref.key);
-          // Angle brackets: a key with ")" would otherwise end the link early.
-          if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
-        } catch {
-          // Empty apiUrl makes fileUrl throw; degrade to name-only hover.
-        }
-        if (stat)
-          md.appendMarkdown(`${t("Size: {0}", formatBytes(stat.size))}\n\n`);
-        if (stat?.mtime)
+        const backend =
+          statRes?.backend ??
+          (ref.backendId ? deps.registry.get(ref.backendId) : undefined);
+        const url = await Promise.resolve()
+          .then(() => backend?.fileUrl(ref.bucket, ref.key))
+          .catch(() => undefined);
+        // Angle brackets: a key with ")" would otherwise end the link early.
+        if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
+        if (statRes?.stat)
           md.appendMarkdown(
-            t("Modified: {0}", new Date(stat.mtime).toLocaleString()),
+            `${t("Size: {0}", formatBytes(statRes.stat.size))}\n\n`,
+          );
+        if (statRes?.stat.mtime)
+          md.appendMarkdown(
+            t("Modified: {0}", new Date(statRes.stat.mtime).toLocaleString()),
           );
         return { contents: [md] };
       },
@@ -321,10 +307,8 @@ export async function validateDocument(
     extractRefs(text, getMatchers(deps)).map(async (ref) => {
       try {
         await statRefCached(deps, ref);
-        return undefined;
       } catch (e) {
-        // Offline, 5xx or unconfigured must not nag on every file: stay silent.
-        if (!isMissingFile(e)) return "silent" as const;
+        if (!isMissingFile(e)) return;
         const diag = new vscode.Diagnostic(
           refRange(document, ref),
           t(
@@ -340,17 +324,9 @@ export async function validateDocument(
     }),
   );
   if (document.isClosed || document.version !== version) return;
-  // Clear only when every ref is on an unconfigured/unreachable backend;
-  // otherwise one silent backend would hide real warnings on the others.
-  if (results.every((r) => r === "silent")) {
-    collection.set(document.uri, []);
-    return;
-  }
   collection.set(
     document.uri,
-    results.filter(
-      (r): r is vscode.Diagnostic => r instanceof vscode.Diagnostic,
-    ),
+    results.filter((d) => d !== undefined),
   );
 }
 // #endregion

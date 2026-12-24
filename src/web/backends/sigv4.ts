@@ -46,18 +46,12 @@ const hmac = async (
   return crypto.subtle.sign("HMAC", cryptoKey, bytes as BufferSource);
 };
 
-// RFC 3986 requires every reserved char escaped; encodeURIComponent leaves
-// !'()* bare, so those get the %XX treatment explicitly.
-const escapeReserved = (value: string): string =>
-  value.replace(
+// RFC 3986 escapes !'()* too; request URLs must match canonical query encoding.
+export const awsUriEncode = (value: string): string =>
+  encodeURIComponent(value).replace(
     /[!'()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-
-// Exported so request URLs are built with the exact encoding the canonical
-// query uses.
-export const awsUriEncode = (value: string): string =>
-  escapeReserved(encodeURIComponent(value));
 
 const byString = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 

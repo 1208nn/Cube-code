@@ -53,39 +53,34 @@ export async function uploadFiles(
 ): Promise<void> {
   const prefs = getPrefs();
   const dest = `${bucket}${location ? `/${location}` : ""}`;
-  let done: boolean;
-  try {
-    done = await withTransfer(
-      t("Cube: Uploading to {0}", dest),
-      async (progress, progressToken) => {
-        const signal = abortSignal(token, progressToken);
-        const regex = webpConvertibleRegex();
-        return withFileProgress(
-          progress,
-          items,
-          (item) => item.name,
-          async (item, name, onProgress) => {
-            if (signal.aborted) return false;
-            await client.upload(
-              bucket,
-              location,
-              name,
-              await item.read(),
-              {
-                convertWebp: prefs.convertWebp && regex.test(name),
-                useUuid: prefs.useUuid,
-              },
-              onProgress,
-              signal,
-            );
-            return true;
-          },
-        );
-      },
-    );
-  } finally {
-    invalidate(client.id, bucket, location);
-  }
+  const done = await withTransfer(
+    t("Cube: Uploading to {0}", dest),
+    (progress, progressToken) => {
+      const signal = abortSignal(token, progressToken);
+      const regex = webpConvertibleRegex();
+      return withFileProgress(
+        progress,
+        items,
+        (item) => item.name,
+        async (item, name, onProgress) => {
+          if (signal.aborted) return false;
+          await client.upload(
+            bucket,
+            location,
+            name,
+            await item.read(),
+            {
+              convertWebp: prefs.convertWebp && regex.test(name),
+              useUuid: prefs.useUuid,
+            },
+            onProgress,
+            signal,
+          );
+          return true;
+        },
+      );
+    },
+  ).finally(() => invalidate(client.id, bucket, location));
   if (done)
     await vscode.window.showInformationMessage(
       t("Cube: Uploaded {0} files to {1}.", items.length, dest),

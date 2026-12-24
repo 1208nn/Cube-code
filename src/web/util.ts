@@ -134,14 +134,11 @@ export async function withTransfer(
       title,
       cancellable: true,
     },
-    async (progress, token) => {
-      try {
-        return await fn(progress, token);
-      } catch (e) {
+    (progress, token) =>
+      fn(progress, token).catch((e: unknown) => {
         if (!isAbortError(e)) throw e;
         return false;
-      }
-    },
+      }),
   );
 }
 

@@ -110,22 +110,10 @@ export class S3Client implements StorageBackend {
     return base.replace(/\/+$/, "");
   }
 
-  private region(): string {
-    // us-east-1 is what most S3-compatible services expect.
-    return this.getBackend()?.region ?? "us-east-1";
-  }
-
-  // awsUriEncode (not encodeURIComponent) so the wire path matches the
-  // canonical URI byte-for-byte: the latter escapes !'()* which the former
-  // leaves bare.
-  private encodedPath(objectKey: string): string {
-    return objectKey.split("/").map(awsUriEncode).join("/");
-  }
-
   private objectUrl(bucket: string, objectKey: string): URL {
-    return new URL(
-      `${this.endpoint()}/${awsUriEncode(bucket)}/${this.encodedPath(objectKey)}`,
-    );
+    // awsUriEncode keeps the wire path byte-identical to the canonical URI.
+    const key = objectKey.split("/").map(awsUriEncode).join("/");
+    return new URL(`${this.endpoint()}/${awsUriEncode(bucket)}/${key}`);
   }
 
   private async signed(
@@ -145,7 +133,7 @@ export class S3Client implements StorageBackend {
       url,
       payload,
       credentials,
-      region: this.region(),
+      region: this.getBackend()?.region ?? "us-east-1",
     });
   }
 
