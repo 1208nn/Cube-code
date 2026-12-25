@@ -268,9 +268,10 @@ export function registerProviders(
         const backend =
           statRes?.backend ??
           (ref.backendId ? deps.registry.get(ref.backendId) : undefined);
-        const url = await Promise.resolve()
-          .then(() => backend?.fileUrl(ref.bucket, ref.key))
-          .catch(() => undefined);
+        let url: string | undefined;
+        try {
+          url = backend?.fileUrl(ref.bucket, ref.key);
+        } catch {}
         // Angle brackets: a key with ")" would otherwise end the link early.
         if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
         if (statRes?.stat)

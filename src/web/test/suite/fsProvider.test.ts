@@ -92,13 +92,13 @@ suite("CubeFileSystemProvider save", () => {
     };
     const uri = vscode.Uri.parse("cube://b/bucket/a.md");
 
-    await provider.writeFile(uri, new Uint8Array([1]));
-    await provider.writeFile(uri, new Uint8Array([2]));
+    provider.writeFile(uri, new Uint8Array([1]));
+    provider.writeFile(uri, new Uint8Array([2]));
     release();
     await tick();
     deq(uploaded, [[1], [2]]);
 
-    await provider.writeFile(uri, new Uint8Array([3]));
+    provider.writeFile(uri, new Uint8Array([3]));
     await tick();
     deq(uploaded, [[1], [2], [3]]);
   });
@@ -115,9 +115,9 @@ suite("CubeFileSystemProvider save", () => {
 
     try {
       provider.register();
-      await provider.writeFile(uri, new Uint8Array([1]));
+      provider.writeFile(uri, new Uint8Array([1]));
       closeStub.close({ uri });
-      await provider.writeFile(uri, new Uint8Array([2]));
+      provider.writeFile(uri, new Uint8Array([2]));
       release();
       await tick();
       deq(uploaded, [[1], [2]]);
@@ -147,16 +147,16 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/stale-retry.md");
     try {
       provider.register();
-      await provider.writeFile(uri, new Uint8Array([1]));
+      provider.writeFile(uri, new Uint8Array([1]));
       await tick(10); // save fails, the error notification waits for a click
 
       closeStub.close({ uri }); // editor closed: draft dropped, entry removed
-      await provider.writeFile(uri, new Uint8Array([2]));
+      provider.writeFile(uri, new Uint8Array([2]));
       await tick(10); // the reopened save's upload hangs
 
       errorDialog.resolve(errorDialog.retry); // stale notification clicked
       await tick(10);
-      await provider.writeFile(uri, new Uint8Array([3]));
+      provider.writeFile(uri, new Uint8Array([3]));
       await tick(10);
 
       // The active loop must still own the uri: this save only replaces its
@@ -188,7 +188,7 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/retry.md");
 
     try {
-      await provider.writeFile(uri, new Uint8Array([7]));
+      provider.writeFile(uri, new Uint8Array([7]));
       await tick(10); // save fails, the error notification waits for a click
       deq(uploaded, [[7]]);
 
@@ -212,7 +212,7 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/exists.md");
 
     try {
-      await provider.writeFile(uri, new Uint8Array([1]));
+      provider.writeFile(uri, new Uint8Array([1]));
       await tick();
     } finally {
       prompts.restore();
@@ -232,7 +232,7 @@ suite("CubeFileSystemProvider save", () => {
     const uri = vscode.Uri.parse("cube://b/bucket/missing.md");
 
     try {
-      await provider.writeFile(uri, new Uint8Array([1]));
+      provider.writeFile(uri, new Uint8Array([1]));
       await tick(10);
     } finally {
       prompts.restore();

@@ -176,8 +176,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   // #endregion
 
   // #region Write
-  // eslint-disable-next-line @typescript-eslint/require-await -- VS Code 接口要求返回 Promise，实际是 fire-and-forget
-  async writeFile(uri: vscode.Uri, content: Uint8Array): Promise<void> {
+  writeFile(uri: vscode.Uri, content: Uint8Array) {
     const { key } = this.parse(uri);
     if (!key || key.endsWith("/"))
       throw vscode.FileSystemError.FileIsADirectory(uri);
