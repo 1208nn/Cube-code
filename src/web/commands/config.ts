@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import {
+  affectsAny,
   getDefaultBackend,
   getDefaultBucketRef,
   setContext,
@@ -27,8 +28,7 @@ const syncDefaultBucket = (ctx: CommandContext) => {
   ctx.context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
-        e.affectsConfiguration("cube-oss.default.bucket") ||
-        e.affectsConfiguration("cube-oss.default.backend")
+        affectsAny(e, "cube-oss.default.bucket", "cube-oss.default.backend")
       ) {
         run();
         ctx.tree.refresh();
@@ -66,6 +66,8 @@ export function registerConfigCommands(
   const ask = (options: vscode.InputBoxOptions) =>
     vscode.window.showInputBox({ ignoreFocusOut: true, ...options });
 
+  const nonEmpty = (msg: string) => (v: string) => (v.trim() ? undefined : msg);
+
   const askApiKey = (name: string) =>
     ask({
       title: t("Cube: Set API Key"),
@@ -80,41 +82,34 @@ export function registerConfigCommands(
         ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
         : t("Cube OSS backend URL, e.g. https://oss.example.com"),
       ...(value !== undefined && { value }),
-      validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
+      validateInput: nonEmpty(t("URL cannot be empty")),
     });
 
   const askS3Credentials = async (
     name: string,
   ): Promise<S3Credentials | undefined> => {
-    const fields = [
-      {
-        prompt: t("Enter the S3 access key ID for backend {0}", name),
-        emptyError: t("The access key ID cannot be empty"),
-      },
-      {
-        prompt: t("Enter the S3 secret access key for backend {0}", name),
-        password: true,
-        emptyError: t("The secret access key cannot be empty"),
-      },
-      {
-        prompt: t("S3 session token for {0}; leave empty if not used", name),
-        password: true,
-      },
-    ];
-    const values: string[] = [];
-    for (const { prompt, password, emptyError } of fields) {
-      const v = await ask({
+    const askField = (prompt: string, emptyError?: string, password = true) =>
+      ask({
         title: t("Cube: Set API Key"),
         prompt,
         password,
-        validateInput: emptyError
-          ? (s) => (s.trim() ? undefined : emptyError)
-          : undefined,
-      });
-      if (v === undefined || (emptyError && !v.trim())) return undefined;
-      values.push(v.trim());
-    }
-    const [accessKeyId, secretAccessKey, sessionToken] = values;
+        validateInput: emptyError ? nonEmpty(emptyError) : undefined,
+      }).then((v) => v?.trim());
+    const accessKeyId = await askField(
+      t("Enter the S3 access key ID for backend {0}", name),
+      t("The access key ID cannot be empty"),
+      false,
+    );
+    if (!accessKeyId) return undefined;
+    const secretAccessKey = await askField(
+      t("Enter the S3 secret access key for backend {0}", name),
+      t("The secret access key cannot be empty"),
+    );
+    if (!secretAccessKey) return undefined;
+    const sessionToken = await askField(
+      t("S3 session token for {0}; leave empty if not used", name),
+    );
+    if (sessionToken === undefined) return undefined;
     return {
       accessKeyId,
       secretAccessKey,
@@ -229,8 +224,7 @@ export function registerConfigCommands(
         title: t("Cube: Add Backend"),
         prompt: t("S3 region, e.g. us-east-1"),
         value: "us-east-1",
-        validateInput: (v) =>
-          v.trim() ? undefined : t("Region cannot be empty"),
+        validateInput: nonEmpty(t("Region cannot be empty")),
       });
       if (!region?.trim()) return;
       const creds = await askS3Credentials(url);

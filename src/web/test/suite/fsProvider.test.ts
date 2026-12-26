@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import type { FileMeta, StorageBackend } from "../../types";
 import { ApiError } from "../../backends/errors";
 import { ApiCode } from "../../types/cube";
 import type { BackendRegistry } from "../../backends/registry";
@@ -10,12 +9,7 @@ const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const uploaded: number[][] = [];
 const deleted: string[] = [];
-let upload: StorageBackend["upload"] = async () => undefined;
-let listFiles: StorageBackend["listFiles"] = async () => [];
-
 const backend = fakeBackend({
-  listFiles: (...args) => listFiles(...args),
-  upload: (...args) => upload(...args),
   delete: async (bucket, objectKey) => {
     deleted.push(`${bucket}/${objectKey}`);
   },
@@ -24,15 +18,19 @@ const registry = { get: () => backend } as unknown as BackendRegistry;
 
 suite("CubeFileSystemProvider save", () => {
   const provider = new CubeFileSystemProvider(registry, () => {});
+  const cleanups: Array<() => void> = [];
 
   setup(() => {
     uploaded.length = 0;
     deleted.length = 0;
-    upload = async () => {};
-    listFiles = async () => [];
+    backend.upload = async () => undefined;
+    backend.listFiles = async () => [];
   });
 
-  // Stubs both dialogs; `prompted` reports whether the overwrite dialog showed.
+  teardown(() => {
+    while (cleanups.length) cleanups.pop()!();
+  });
+
   const stubPrompts = () => {
     const info = vscode.window.showInformationMessage;
     const error = vscode.window.showErrorMessage;
@@ -42,16 +40,13 @@ suite("CubeFileSystemProvider save", () => {
       return vscode.l10n.t("Force Overwrite");
     };
     vscode.window.showErrorMessage = async () => undefined;
-    return {
-      prompted: () => state.prompted,
-      restore: () => {
-        vscode.window.showInformationMessage = info;
-        vscode.window.showErrorMessage = error;
-      },
-    };
+    cleanups.push(() => {
+      vscode.window.showInformationMessage = info;
+      vscode.window.showErrorMessage = error;
+    });
+    return () => state.prompted;
   };
 
-  // Stubs the editor-close event; `close()` fires the captured listener.
   const stubClose = () => {
     const ws = vscode.workspace as {
       onDidCloseTextDocument: (
@@ -64,32 +59,34 @@ suite("CubeFileSystemProvider save", () => {
       close = listener;
       return new vscode.Disposable(() => {});
     };
-    return {
-      close: (d: { uri: vscode.Uri }) => close(d),
-      restore: () => (ws.onDidCloseTextDocument = original),
-    };
+    cleanups.push(() => void (ws.onDidCloseTextDocument = original));
+    return (uri: vscode.Uri) => close({ uri });
   };
 
-  // Stubs the error dialog as a manually-resolved prompt (no immediate click).
   const stubErrorDialog = () => {
     const errorOrig = vscode.window.showErrorMessage;
     let resolveError: (choice?: string) => void = () => {};
     vscode.window.showErrorMessage = () =>
       new Promise<string | undefined>((resolve) => (resolveError = resolve));
+    cleanups.push(() => void (vscode.window.showErrorMessage = errorOrig));
     return {
       retry: vscode.l10n.t("Retry"),
       resolve: (choice?: string) => resolveError(choice),
-      restore: () => (vscode.window.showErrorMessage = errorOrig),
     };
   };
 
-  test("uploads the newest content when saves overlap", async () => {
+  const blockFirstUpload = () => {
     let release: () => void = () => {};
-    upload = async (_bucket, _location, _name, data) => {
+    backend.upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       if (uploaded.length === 1)
         await new Promise<void>((resolve) => (release = resolve));
     };
+    return () => release();
+  };
+
+  test("uploads the newest content when saves overlap", async () => {
+    const release = blockFirstUpload();
     const uri = vscode.Uri.parse("cube://b/bucket/a.md");
 
     provider.writeFile(uri, new Uint8Array([1]));
@@ -104,35 +101,26 @@ suite("CubeFileSystemProvider save", () => {
   });
 
   test("a save after editor close mid-upload reuses the flush loop", async () => {
-    let release: () => void = () => {};
-    upload = async (_bucket, _location, _name, data) => {
-      uploaded.push([...data]);
-      if (uploaded.length === 1)
-        await new Promise<void>((resolve) => (release = resolve));
-    };
-    const closeStub = stubClose();
+    const release = blockFirstUpload();
+    const closeDoc = stubClose();
     const uri = vscode.Uri.parse("cube://b/bucket/reopen.md");
 
-    try {
-      provider.register();
-      provider.writeFile(uri, new Uint8Array([1]));
-      closeStub.close({ uri });
-      provider.writeFile(uri, new Uint8Array([2]));
-      release();
-      await tick();
-      deq(uploaded, [[1], [2]]);
-    } finally {
-      closeStub.restore();
-    }
+    provider.register();
+    provider.writeFile(uri, new Uint8Array([1]));
+    closeDoc(uri);
+    provider.writeFile(uri, new Uint8Array([2]));
+    release();
+    await tick();
+    deq(uploaded, [[1], [2]]);
   });
 
   test("a stale Retry must not resurrect a save dropped by editor close", async () => {
     const errorDialog = stubErrorDialog();
-    const closeStub = stubClose();
+    const closeDoc = stubClose();
 
     const resolvers: Array<() => void> = [];
     const landed: number[][] = [];
-    upload = async (_bucket, _location, _name, data) => {
+    backend.upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       if (uploaded.length === 1)
         throw new ApiError("Request failed (code 500)", 500);
@@ -145,100 +133,83 @@ suite("CubeFileSystemProvider save", () => {
     };
 
     const uri = vscode.Uri.parse("cube://b/bucket/stale-retry.md");
-    try {
-      provider.register();
-      provider.writeFile(uri, new Uint8Array([1]));
-      await tick(10); // save fails, the error notification waits for a click
+    provider.register();
+    provider.writeFile(uri, new Uint8Array([1]));
+    await tick(10); // save fails, the error notification waits for a click
 
-      closeStub.close({ uri }); // editor closed: draft dropped, entry removed
-      provider.writeFile(uri, new Uint8Array([2]));
-      await tick(10); // the reopened save's upload hangs
+    closeDoc(uri); // editor closed: draft dropped, entry removed
+    provider.writeFile(uri, new Uint8Array([2]));
+    await tick(10); // the reopened save's upload hangs
 
-      errorDialog.resolve(errorDialog.retry); // stale notification clicked
+    errorDialog.resolve(errorDialog.retry); // stale notification clicked
+    await tick(10);
+    provider.writeFile(uri, new Uint8Array([3]));
+    await tick(10);
+
+    // The active loop must still own the uri: this save only replaces its
+    // draft, it must not start a second concurrent upload.
+    deq(uploaded, [[1], [2]]);
+
+    while (resolvers.length) {
+      resolvers.pop()!();
       await tick(10);
-      provider.writeFile(uri, new Uint8Array([3]));
-      await tick(10);
-
-      // The active loop must still own the uri: this save only replaces its
-      // draft, it must not start a second concurrent upload.
-      deq(uploaded, [[1], [2]]);
-
-      while (resolvers.length) {
-        resolvers.pop()!();
-        await tick(10);
-      }
-      await tick(10);
-      // The last content to land remotely must be the last saved draft.
-      deq(landed, [[2], [3]]);
-    } finally {
-      errorDialog.restore();
-      closeStub.restore();
     }
+    await tick(10);
+    // The last content to land remotely must be the last saved draft.
+    deq(landed, [[2], [3]]);
   });
 
   test("retry uploads the stored draft with the same content", async () => {
     const errorDialog = stubErrorDialog();
 
     let attempts = 0;
-    upload = async (_bucket, _location, _name, data) => {
+    backend.upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       if (++attempts === 1)
         throw new ApiError("Request failed (code 500)", 500);
     };
     const uri = vscode.Uri.parse("cube://b/bucket/retry.md");
 
-    try {
-      provider.writeFile(uri, new Uint8Array([7]));
-      await tick(10); // save fails, the error notification waits for a click
-      deq(uploaded, [[7]]);
+    provider.writeFile(uri, new Uint8Array([7]));
+    await tick(10); // save fails, the error notification waits for a click
+    deq(uploaded, [[7]]);
 
-      errorDialog.resolve(errorDialog.retry);
-      await tick(10);
-    } finally {
-      errorDialog.restore();
-    }
+    errorDialog.resolve(errorDialog.retry);
+    await tick(10);
 
     deq(uploaded, [[7], [7]]);
   });
 
   test("force overwrite deletes then re-uploads", async () => {
-    const prompts = stubPrompts();
+    stubPrompts();
 
     let attempts = 0;
-    upload = async () => {
+    backend.upload = async () => {
       if (++attempts === 1)
         throw new ApiError("文件已存在", ApiCode.FileAlreadyExists);
     };
     const uri = vscode.Uri.parse("cube://b/bucket/exists.md");
 
-    try {
-      provider.writeFile(uri, new Uint8Array([1]));
-      await tick();
-    } finally {
-      prompts.restore();
-    }
+    provider.writeFile(uri, new Uint8Array([1]));
+    await tick();
 
     eq(attempts, 2);
     deq(deleted, ["bucket/exists.md"]);
   });
 
   test("an unrelated ApiError shows no delete prompt", async () => {
-    const prompts = stubPrompts();
+    const prompted = stubPrompts();
 
-    upload = async (_bucket, _location, _name, data) => {
+    backend.upload = async (_bucket, _location, _name, data) => {
       uploaded.push([...data]);
       throw new ApiError("Request failed (code 500)", 500);
     };
     const uri = vscode.Uri.parse("cube://b/bucket/missing.md");
 
-    try {
-      provider.writeFile(uri, new Uint8Array([1]));
-      await tick(10);
-    } finally {
-      prompts.restore();
-    }
+    provider.writeFile(uri, new Uint8Array([1]));
+    await tick(10);
 
-    eq(prompts.prompted(), false);
+    eq(prompted(), false);
     deq(deleted, []);
   });
 });
@@ -251,9 +222,9 @@ suite("CubeFileSystemProvider invalidation", () => {
   setup(() => {
     listed.length = 0;
     resolvers.length = 0;
-    listFiles = async (bucket, location) => {
+    backend.listFiles = (bucket, location) => {
       listed.push(`${bucket}/${location}`);
-      return new Promise<FileMeta[]>((resolve) =>
+      return new Promise((resolve) =>
         resolvers.push(() => resolve([file("a.md")])),
       );
     };

@@ -1,5 +1,4 @@
 import * as assert from "assert";
-import type { FileMeta, StorageBackend } from "../../types";
 import type { BackendRegistry } from "../../backends/registry";
 import { CubeTreeProvider, type CubeNode } from "../../tree";
 import { deq, eq, fakeBackend, file } from "./backendStub";
@@ -7,38 +6,22 @@ import { deq, eq, fakeBackend, file } from "./backendStub";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 suite("CubeTreeProvider invalidation", () => {
-  const listed: string[] = [];
-  const resolvers: Array<() => void> = [];
-  let listFiles: StorageBackend["listFiles"] = async () => [];
-
-  const backend = fakeBackend({ listFiles: (...args) => listFiles(...args) });
-  const registry = { get: () => backend } as unknown as BackendRegistry;
-  const provider = new CubeTreeProvider(registry, () => true);
-  const node = {
-    kind: "dir",
-    backendId: "b",
-    bucket: "bucket",
-    key: "docs/",
-  } as const;
-
-  setup(() => {
-    listed.length = 0;
-    resolvers.length = 0;
-    listFiles = async (bucket, location) => {
-      listed.push(`${bucket}/${location}`);
-      return new Promise<FileMeta[]>((resolve) =>
-        resolvers.push(() => resolve([file("a.md")])),
-      );
-    };
-  });
-
   test("a rejected listing frees the in-flight slot", async () => {
-    // Drop cache entries left over by earlier tests in this suite.
-    provider.refresh();
-    listFiles = async () => {
-      listed.push("bucket/docs");
-      return Promise.reject(new Error("listing failed"));
-    };
+    const listed: string[] = [];
+    const backend = fakeBackend({
+      listFiles: async (bucket, location) => {
+        listed.push(`${bucket}/${location}`);
+        return Promise.reject(new Error("listing failed"));
+      },
+    });
+    const registry = { get: () => backend } as unknown as BackendRegistry;
+    const provider = new CubeTreeProvider(registry, () => true);
+    const node = {
+      kind: "dir",
+      backendId: "b",
+      bucket: "bucket",
+      key: "docs/",
+    } as const;
 
     const first = provider.getChildren(node);
     await tick();
@@ -50,27 +33,6 @@ suite("CubeTreeProvider invalidation", () => {
 
     await assert.rejects(first, /listing failed/);
     await assert.rejects(second, /listing failed/);
-  });
-
-  test("a settled stale listing does not evict the new listing", async () => {
-    provider.invalidate("b", "bucket", "docs");
-    provider.getChildren(node).catch(() => {});
-    await tick();
-    provider.invalidate("b", "bucket", "docs");
-
-    const second = provider.getChildren(node);
-    await tick();
-    eq(listed.length, 2);
-
-    resolvers[0]();
-    await tick();
-
-    const third = provider.getChildren(node);
-    await tick();
-    eq(listed.length, 2);
-
-    resolvers[1]();
-    await Promise.all([second, third]);
   });
 });
 

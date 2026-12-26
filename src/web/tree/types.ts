@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { FileMeta } from "../types";
+import { parentLocation } from "../util";
 
 export type CubeNode =
   | { kind: "backend"; backendId: string; name: string }
@@ -18,6 +19,14 @@ export type CubeNode =
 export function nodeKey(node: CubeNode): string {
   return "key" in node ? node.key : "";
 }
+
+/** Listing location for a node: file's parent dir, dir key (no trailing /), or "". */
+export const nodeLocation = (node: CubeNode): string =>
+  node.kind === "file"
+    ? parentLocation(node.key)
+    : node.kind === "dir"
+      ? node.key.replace(/\/$/, "")
+      : "";
 
 // `cube://{backendId}/{bucket}/{key}` — bucket rides in the path so keys stay
 // one segment per path component.

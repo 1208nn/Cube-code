@@ -18,12 +18,9 @@ export function getPrefs(): { convertWebp: boolean; useUuid: boolean } {
 }
 
 export function webpConvertibleRegex(): RegExp {
-  const raw = vscode.workspace
+  const exts = vscode.workspace
     .getConfiguration("cube-oss")
-    .get<unknown>("webp.extensions");
-  const exts = Array.isArray(raw)
-    ? raw.filter((e): e is string => typeof e === "string")
-    : [".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".bmp"];
+    .get<string[]>("webp.extensions", []);
   const parts = exts
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
@@ -34,7 +31,7 @@ export function webpConvertibleRegex(): RegExp {
 
 export const fileItems = (uris: readonly vscode.Uri[]) =>
   uris.map((uri) => ({
-    name: uri.path.split("/").pop() ?? "file",
+    name: uri.path.split("/").pop()!,
     read: async () => vscode.workspace.fs.readFile(uri),
   }));
 

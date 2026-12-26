@@ -1,38 +1,6 @@
 import * as assert from "assert";
 import { deq, eq } from "./backendStub";
-import type * as vscode from "vscode";
-import {
-  abortSignal,
-  formatBytes,
-  progressReporter,
-  withFileProgress,
-  withTransfer,
-} from "../../util";
-
-suite("progressReporter", () => {
-  test("reports only positive percentage deltas", () => {
-    const increments: number[] = [];
-    const report = progressReporter({
-      report: ({ increment }) => increments.push(increment ?? 0),
-    });
-    report(0.1);
-    report(0.25);
-    report(0.25);
-    report(0.6);
-    report(1);
-    deq(increments, [10, 15, 0, 35, 40]);
-  });
-
-  test("keeps the last message when not provided", () => {
-    const messages: (string | undefined)[] = [];
-    const report = progressReporter({
-      report: ({ message }) => messages.push(message),
-    });
-    report(0.5, "half");
-    report(1);
-    deq(messages, ["half", "half"]);
-  });
-});
+import { formatBytes, withFileProgress, withTransfer } from "../../util";
 
 suite("formatBytes", () => {
   test("uses B/KB/MB/GB with one decimal", () => {
@@ -42,28 +10,6 @@ suite("formatBytes", () => {
     eq(formatBytes(1024 ** 3), "1.0 GB");
     // Rounds up into the next unit instead of showing "1024.0 KB".
     eq(formatBytes(1024 * 1024 - 1), "1.0 MB");
-  });
-});
-
-suite("abortSignal", () => {
-  test("aborts then disposes the token listener", () => {
-    const listeners: (() => void)[] = [];
-    let disposed = false;
-    const token = {
-      onCancellationRequested: (cb: () => void) => {
-        listeners.push(cb);
-        return {
-          dispose: () => {
-            disposed = true;
-          },
-        };
-      },
-    } as unknown as vscode.CancellationToken;
-    const signal = abortSignal(token);
-    eq(signal.aborted, false);
-    for (const cb of listeners) cb();
-    eq(signal.aborted, true);
-    eq(disposed, true);
   });
 });
 

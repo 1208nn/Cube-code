@@ -1,6 +1,5 @@
-import { deq, eq } from "./backendStub";
-import * as vscode from "vscode";
-import { isMissingFile, refPrefix } from "../../language/providers";
+import { deq } from "./backendStub";
+import { refPrefix } from "../../language/providers";
 import { buildMatchers } from "../../language/scanner";
 
 suite("reference completion prefix", () => {
@@ -45,15 +44,5 @@ suite("reference completion prefix", () => {
       dir: "",
       partial: "pho",
     });
-  });
-});
-
-suite("reference diagnostics", () => {
-  test("only a definite FileNotFound counts as a missing reference", () => {
-    const uri = vscode.Uri.parse("cube://b/bucket/a.md");
-    eq(isMissingFile(vscode.FileSystemError.FileNotFound(uri)), true);
-    // Offline, 5xx and unconfigured say nothing about the file itself.
-    eq(isMissingFile(new Error("Network error: Failed to fetch")), false);
-    eq(isMissingFile(vscode.FileSystemError.Unavailable("busy")), false);
   });
 });

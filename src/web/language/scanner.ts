@@ -62,25 +62,15 @@ export function buildMatchers(
   // Skip empty URLs so the unanchored pattern can't hijack unrelated links;
   // longest first so overlaps favor the more specific backend (extractRefs
   // keeps the earliest matcher's span).
-  const sources = backends.flatMap((b) =>
-    b.type === "s3"
-      ? b.url.trim()
-        ? [{ url: b.url, id: b.id, s3: true }]
-        : []
-      : [
-          { url: b.url, id: b.id, s3: false },
-          ...(b.cdn?.trim()
-            ? [{ url: b.cdn.trim(), id: b.id, s3: false }]
-            : []),
-        ],
-  );
+  const sources = backends.flatMap((b) => {
+    const path = b.type === "s3" ? "" : "files/";
+    const item = (url: string) => ({ url, path, id: b.id });
+    if (b.type === "s3") return b.url.trim() ? [item(b.url)] : [];
+    return b.cdn?.trim() ? [item(b.url), item(b.cdn.trim())] : [item(b.url)];
+  });
   const matchers = sources
     .sort((a, b) => b.url.trim().length - a.url.trim().length)
-    .map((s) =>
-      s.s3
-        ? buildPathPattern(s.url, "", s.id)
-        : buildDefaultPattern(s.url, s.id),
-    );
+    .map((s) => buildPathPattern(s.url, s.path, s.id));
   for (const pattern of patterns)
     try {
       matchers.push({ regex: new RegExp(pattern, "g") });

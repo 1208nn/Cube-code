@@ -2,9 +2,8 @@ import * as vscode from "vscode";
 import type { BackendRegistry } from "../backends/registry";
 import type { Invalidate } from "../types";
 import { fileItems, uploadFiles } from "../upload";
-import { parentLocation } from "../util";
 import type { CubeNode } from "./types";
-import { nodeKey, nodeUriString } from "./types";
+import { nodeLocation, nodeUriString } from "./types";
 
 const { t } = vscode.l10n;
 
@@ -41,12 +40,7 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       return;
     }
     const { backendId, bucket } = target;
-    const location =
-      target.kind === "file"
-        ? parentLocation(nodeKey(target))
-        : target.kind === "dir"
-          ? target.key.replace(/\/$/, "")
-          : "";
+    const location = nodeLocation(target);
 
     const uriItem = dataTransfer.get("text/uri-list");
     const uris: vscode.Uri[] = [];

@@ -28,7 +28,7 @@ export class BackendRegistry {
   }
 
   /** The one rule: exact id, then name, never guessed; omitted = first. */
-  private pick(idOrName?: string): BackendConfig | undefined {
+  config(idOrName?: string): BackendConfig | undefined {
     const list = this.list();
     return idOrName === undefined
       ? list[0]
@@ -37,7 +37,7 @@ export class BackendRegistry {
   }
 
   get(idOrName?: string): StorageBackend | undefined {
-    const backend = this.pick(idOrName);
+    const backend = this.config(idOrName);
     return backend && this.client(backend.id);
   }
 
@@ -104,12 +104,19 @@ export class BackendRegistry {
     return backend;
   }
 
+  private async patch(
+    id: string,
+    fields: Partial<BackendConfig>,
+  ): Promise<void> {
+    await this.write(
+      this.list().map((b) => (b.id === id ? { ...b, ...fields } : b)),
+    );
+  }
+
   async updateBackend(id: string, url: string): Promise<void> {
     const trimmed = url.trim();
     const next = backendIdFromUrl(trimmed);
-    await this.write(
-      this.list().map((b) => (b.id === id ? { ...b, url: trimmed } : b)),
-    );
+    await this.patch(id, { url: trimmed });
     if (next !== id)
       // Both credential kinds follow the backend across its id change.
       for (const keyOf of [apiKeySecret, s3CredentialsSecret]) {
@@ -130,26 +137,20 @@ export class BackendRegistry {
   async renameBackend(id: string, name: string): Promise<void> {
     // default.backend references the backend by name; keep it in sync.
     const isDefault = getDefaultBackend()?.id === id;
-    await this.write(
-      this.list().map((b) => (b.id === id ? { ...b, name } : b)),
-    );
+    await this.patch(id, { name });
     if (isDefault) await updateSetting("default.backend", name);
   }
 
   /** Empty input clears the CDN so public URLs fall back to the backend URL. */
   async setCdnUrl(id: string, cdn: string): Promise<void> {
-    await this.write(
-      this.list().map((b) =>
-        b.id === id ? { ...b, cdn: cdn.trim() || undefined } : b,
-      ),
-    );
+    await this.patch(id, { cdn: cdn.trim() || undefined });
   }
 
   /** An unqualified bucket uses the first backend; a named one must match exactly. */
   resolveBucketRef(
     ref: BucketRef,
   ): { backendId: string; bucket: string } | undefined {
-    const backend = ref.backend ? this.pick(ref.backend) : this.pick();
+    const backend = this.config(ref.backend);
     return backend && { backendId: backend.id, bucket: ref.bucket };
   }
 
@@ -168,16 +169,13 @@ export class BackendRegistry {
     const entries = Object.fromEntries(backends.map((b) => [b.name, b.url]));
     await updateSetting("backend.entries", entries);
     // Only persist a map when non-empty or the user has set that key before.
-    for (const [key, val] of [
-      ["backend.cdn", (b: BackendConfig) => b.cdn],
-      ["backend.types", (b: BackendConfig) => b.type],
-      ["backend.regions", (b: BackendConfig) => b.region],
+    for (const [key, field] of [
+      ["backend.cdn", "cdn"],
+      ["backend.types", "type"],
+      ["backend.regions", "region"],
     ] as const) {
       const map = Object.fromEntries(
-        backends.flatMap((b) => {
-          const v = val(b);
-          return v ? [[b.url, v]] : [];
-        }),
+        backends.filter((b) => b[field]).map((b) => [b.url, b[field]]),
       );
       if (Object.keys(map).length || hasSettingValue(key))
         await updateSetting(key, map);

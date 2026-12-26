@@ -47,7 +47,7 @@ function formatMeta(meta: FileMeta): string {
   if (meta.type === "dir") return `${meta.name}/`;
   const parts = [meta.name, formatBytes(meta.size)];
   if (meta.last_modified) parts.push(meta.last_modified);
-  if (meta.object_key) parts.push(meta.object_key);
+  parts.push(meta.object_key);
   return parts.join("\t");
 }
 
@@ -130,7 +130,7 @@ export function registerAiTools(deps: {
         if (fileUri !== undefined && body === undefined) {
           const uri = vscode.Uri.parse(fileUri, true);
           data = await vscode.workspace.fs.readFile(uri);
-          name = fileName ?? uri.path.split("/").pop() ?? "file";
+          name = fileName ?? uri.path.split("/").pop()!;
         } else if (body !== undefined && fileUri === undefined) {
           if (!fileName) return t("Cube: text upload requires fileName.");
           name = fileName;

@@ -1,4 +1,4 @@
-import { eq } from "./backendStub";
+import { eq, fakeSecrets } from "./backendStub";
 import * as vscode from "vscode";
 import { BackendRegistry } from "../../backends/registry";
 import { backendIdFromUrl } from "../../state";
@@ -7,17 +7,11 @@ const cfg = vscode.workspace.getConfiguration("cube-oss");
 const URL = "https://registry.example.com";
 const ID = backendIdFromUrl(URL);
 
-const fakeSecrets = (values: Map<string, string>): vscode.SecretStorage => ({
-  get: async (key: string) => values.get(key),
-  store: async (key: string, value: string) => void values.set(key, value),
-  delete: async (key: string) => void values.delete(key),
-  // BackendRegistry only reads; the event surface is unused in tests.
-  onDidChange: () => new vscode.Disposable(() => {}),
-});
-
 suite("BackendRegistry credential queries", () => {
-  const secrets = new Map<string, string>();
-  const registry = new BackendRegistry(fakeSecrets(secrets));
+  const secrets = fakeSecrets();
+  const registry = new BackendRegistry(
+    secrets as unknown as vscode.SecretStorage,
+  );
 
   setup(async () => {
     secrets.clear();

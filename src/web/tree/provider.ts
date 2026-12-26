@@ -9,7 +9,7 @@ import {
 } from "../state";
 import { DirListCache, dirCacheKey, formatBytes, joinKey } from "../util";
 import type { CubeNode } from "./types";
-import { nodeKey, nodeUri } from "./types";
+import { nodeKey, nodeLocation, nodeUri } from "./types";
 
 const { t } = vscode.l10n;
 
@@ -62,13 +62,12 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
             backendId: b.id,
             name: b.name,
           }));
-        const backendId = backends[0]?.id;
-        return backendId ? this.listBuckets(backendId) : [];
+        return this.listBuckets(backends[0].id);
       }
     }
     if (node.kind === "backend") return this.listBuckets(node.backendId);
     if (node.kind === "file" || node.kind === "more") return [];
-    const location = node.kind === "bucket" ? "" : node.key.replace(/\/$/, "");
+    const location = nodeLocation(node);
     const cacheKey = dirCacheKey(node.backendId, node.bucket, location);
     const listing = await this.listings.list(cacheKey, async () => {
       const backend = this.registry.get(node.backendId);
@@ -136,7 +135,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       const key = joinKey(location, `${meta.name}/`);
       return { kind: "dir", backendId, bucket, key };
     }
-    const key = meta.object_key || joinKey(location, meta.name);
+    const key = meta.object_key;
     return { kind: "file", backendId, bucket, key, meta };
   }
 
@@ -160,7 +159,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
       const [icon, contextValue] = TREE_SPEC[node.kind];
       const label =
         node.kind === "dir"
-          ? (node.key.replace(/\/$/, "").split("/").pop() ?? node.key)
+          ? node.key.replace(/\/$/, "").split("/").pop()!
           : node.kind === "backend"
             ? node.name
             : node.bucket;

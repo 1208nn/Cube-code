@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import type { StorageBackend } from "../types";
 import { ConfigError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
-import { formatBytes, TtlMemo } from "../util";
+import { DirListCache, formatBytes } from "../util";
 import type { CubeRef, RefMatcher } from "./scanner";
 import { buildMatchers, decode, extractRefs } from "./scanner";
 
@@ -70,8 +70,8 @@ interface RefPrefix {
 }
 
 // E.g. "...files/photos/a%20b/im" -> bucket "photos", dir "a b", partial "im".
-// Exported for unit tests. The split point comes from the matcher's prefix,
-// so Cube's `files/` and S3's endpoint-less path need no separate parsing.
+// The split point comes from the matcher's prefix, so Cube's `files/` and
+// S3's endpoint-less path need no separate parsing.
 export function refPrefix(
   lineText: string,
   matchers: RefMatcher[],
@@ -100,18 +100,20 @@ export function refPrefix(
 // #region Backend resolution
 type StatResult = { backend: StorageBackend; stat: vscode.FileStat };
 
-const candidateIds = (deps: LanguageDeps, backendId?: string): string[] =>
-  backendId ? [backendId] : deps.registry.list().map((b) => b.id);
+function candidateBackends(
+  deps: LanguageDeps,
+  backendId?: string,
+): StorageBackend[] {
+  const ids = backendId ? [backendId] : deps.registry.list().map((b) => b.id);
+  // List was read before the first await; a backend may have been removed since.
+  return ids.map((id) => deps.registry.get(id)).filter((b) => b !== undefined);
+}
 
 /** Owned refs try only their backend; ownerless (custom pattern) ones try each.
  * Throws the last error; no candidate at all = unconfigured (ConfigError). */
 async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   let lastError: Error | undefined;
-  const ids = candidateIds(deps, ref.backendId);
-  for (const id of ids) {
-    // List was read before the first await; a backend may have been removed since.
-    const backend = deps.registry.get(id);
-    if (!backend) continue;
+  for (const backend of candidateBackends(deps, ref.backendId))
     try {
       return {
         backend,
@@ -122,56 +124,48 @@ async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
     } catch (e) {
       lastError = e instanceof Error ? e : new Error(String(e));
     }
-  }
   throw lastError ?? new ConfigError();
 }
 
 // #endregion
-// Shared stat memo; invalidateStatCache clears it wholesale.
+
 const STAT_TTL = 30_000;
-const statMemo = new TtlMemo<StatResult>(STAT_TTL);
+const statMemo = new DirListCache<StatResult>(STAT_TTL);
 
 export const invalidateStatCache = () => statMemo.clear();
 
 function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
   const cacheKey = JSON.stringify([ref.backendId ?? "", ref.bucket, ref.key]);
-  return statMemo.get(cacheKey, () => statRef(deps, ref));
+  return statMemo.list(cacheKey, () => statRef(deps, ref));
 }
 
 async function refUri(
   deps: LanguageDeps,
   ref: CubeRef,
 ): Promise<vscode.Uri | undefined> {
-  if (ref.backendId) return cubeUri(ref.backendId, ref.bucket, ref.key);
-  return statRefCached(deps, ref)
-    .then(({ backend }) => cubeUri(backend.id, ref.bucket, ref.key))
-    .catch(() => undefined);
+  const backendId =
+    ref.backendId ??
+    (await statRefCached(deps, ref).catch(() => undefined))?.backend.id;
+  return backendId ? cubeUri(backendId, ref.bucket, ref.key) : undefined;
 }
 
 async function completionEntries(
   deps: LanguageDeps,
-  lineText: string,
-  matchers: RefMatcher[],
   parsed: RefPrefix,
+  backendId?: string,
 ): Promise<{ name: string; isDir: boolean }[]> {
   if (!parsed.bucket) {
     const lists = await Promise.all(
-      deps.registry.list().map((b) =>
-        deps.registry
-          .get(b.id)!
-          .listBuckets()
-          .catch(() => [] as string[]),
+      candidateBackends(deps).map((b) =>
+        b.listBuckets().catch(() => [] as string[]),
       ),
     );
     return [...new Set(lists.flat())].map((name) => ({ name, isDir: true }));
   }
-  const refs = extractRefs(lineText, matchers);
-  const backendId = refs[refs.length - 1]?.backendId;
-  const candidates = candidateIds(deps, backendId);
-  for (const id of candidates)
+  for (const backend of candidateBackends(deps, backendId))
     try {
       const entries = await vscode.workspace.fs.readDirectory(
-        cubeUri(id, parsed.bucket, parsed.dir),
+        cubeUri(backend.id, parsed.bucket, parsed.dir),
       );
       if (entries.length)
         return entries.map(([name, type]) => ({
@@ -192,19 +186,14 @@ export function registerProviders(
       selector,
       {
         async provideCompletionItems(document, position) {
-          const lineStart = new vscode.Position(position.line, 0);
-          const lineText = document.getText(
-            new vscode.Range(lineStart, position),
-          );
+          const lineText = document
+            .lineAt(position.line)
+            .text.slice(0, position.character);
           const matchers = getMatchers(deps);
           const parsed = refPrefix(lineText, matchers);
           if (!parsed) return undefined;
-          const results = await completionEntries(
-            deps,
-            lineText,
-            matchers,
-            parsed,
-          );
+          const backendId = extractRefs(lineText, matchers).pop()?.backendId;
+          const results = await completionEntries(deps, parsed, backendId);
           const range = new vscode.Range(
             position.line,
             position.character - parsed.partial.length,
@@ -274,7 +263,7 @@ export function registerProviders(
         } catch {}
         // Angle brackets: a key with ")" would otherwise end the link early.
         if (url) md.appendMarkdown(`[${url}](<${url}>)\n\n`);
-        if (statRes?.stat)
+        if (statRes)
           md.appendMarkdown(
             `${t("Size: {0}", formatBytes(statRes.stat.size))}\n\n`,
           );
@@ -292,11 +281,7 @@ export function registerProviders(
 
 // #region Validation
 // Only a definite miss is a missing reference: auth, config, network and server
-// errors say nothing about the file, so they must not cry wolf. Exported for
-// unit tests — this rule decides whether a diagnostic is shown at all.
-export const isMissingFile = (e: unknown): boolean =>
-  e instanceof vscode.FileSystemError && e.code === "FileNotFound";
-
+// errors say nothing about the file, so they must not cry wolf.
 export async function validateDocument(
   deps: LanguageDeps,
   collection: vscode.DiagnosticCollection,
@@ -309,7 +294,8 @@ export async function validateDocument(
       try {
         await statRefCached(deps, ref);
       } catch (e) {
-        if (!isMissingFile(e)) return;
+        if (!(e instanceof vscode.FileSystemError && e.code === "FileNotFound"))
+          return;
         const diag = new vscode.Diagnostic(
           refRange(document, ref),
           t(

@@ -79,7 +79,7 @@ export async function readBody(
   // total 0 = unknown size; onProgress still reports received bytes.
   const total = Number(resp.headers.get("content-length")) || fallbackTotal;
   const reader = resp.body.getReader();
-  const chunks: Uint8Array[] = [];
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let loaded = 0;
   let truncated = false;
   for (;;) {
@@ -95,15 +95,8 @@ export async function readBody(
     }
   }
   if (truncated) await reader.cancel().catch(() => {});
-  const bytes = new Uint8Array(truncated ? limitBytes! : loaded);
-  let offset = 0;
-  for (const chunk of chunks) {
-    if (offset >= bytes.length) break;
-    const part = chunk.subarray(0, bytes.length - offset);
-    bytes.set(part, offset);
-    offset += part.byteLength;
-  }
-  return { bytes, truncated };
+  const all = new Uint8Array(await new Blob(chunks).arrayBuffer());
+  return { bytes: truncated ? all.slice(0, limitBytes) : all, truncated };
 }
 
 export function networkFetch(

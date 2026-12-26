@@ -59,52 +59,12 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       if (!targets.length) return;
       await copyText(
         targets
-          .map((t) => (withBucket ? `${t.bucket}/${nodeKey(t)}` : nodeKey(t)))
+          .map((t) => joinKey(withBucket ? t.bucket : "", nodeKey(t)))
           .join("\n"),
         l10n("Cube: Copy relative path (copy manually)"),
         l10n("Cube: Copied {0} relative path(s).", targets.length),
       );
     };
-
-  const downloadToFile = async (
-    t: Extract<CubeNode, { kind: "file" }>,
-    target: vscode.Uri,
-    onProgress: (loaded: number, total: number) => void,
-    signal: AbortSignal,
-  ): Promise<boolean> => {
-    const dir = target.with({
-      path: target.path.slice(0, target.path.lastIndexOf("/")),
-    });
-    if (dir.path) await vscode.workspace.fs.createDirectory(dir);
-    const { bytes } = await backendFor(t.backendId).download(
-      t.bucket,
-      nodeKey(t),
-      onProgress,
-      signal,
-      t.meta.size,
-    );
-    await vscode.workspace.fs.writeFile(target, bytes);
-    return true;
-  };
-
-  const renderInsertText = (
-    t: Extract<CubeNode, { kind: "file" }>,
-    format: "markdown" | "fullPath" | "relativePath" | "custom",
-    template: string,
-  ): string => {
-    const key = nodeKey(t);
-    const url = backendFor(t.backendId).fileUrl(t.bucket, key);
-    if (format === "fullPath") return url;
-    if (format === "relativePath") return key;
-    if (format === "custom")
-      return template.replace(
-        /\{(bucket|key|name|url)\}/g,
-        (_, p: "bucket" | "key" | "name" | "url") =>
-          ({ bucket: t.bucket, key, name: t.meta.name, url })[p],
-      );
-    const label = t.meta.name.replace(/[\[\]]/g, "\\$&");
-    return `${t.meta.type === "image" ? "!" : ""}[${label}](<${url}>)`;
-  };
 
   // #endregion
 
@@ -145,9 +105,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
         registry.list().find((b) => b.id === id)?.name ?? id;
       const prefix = commonDir(targets.map((t) => t.key));
       const destName = (t: (typeof targets)[number]) => {
-        const base = t.key.startsWith(prefix)
-          ? t.key.slice(prefix.length)
-          : t.key;
+        const base = t.key.slice(prefix.length);
         if (scopes.size === 1) return base;
         // Cross-backend nesting also includes the backend name so same-named buckets can't collide.
         return `${crossBackend ? `${backendLabel(t.backendId)}/` : ""}${t.bucket}/${base}`;
@@ -158,8 +116,26 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
           ? l10n("Cube: Downloading {0} files", targets.length)
           : l10n("Cube: Downloading {0}", targets[0].meta.name),
         (progress, token) =>
-          withFileProgress(progress, targets, destName, (t, name, onProgress) =>
-            downloadToFile(t, dest(name), onProgress, abortSignal(token)),
+          withFileProgress(
+            progress,
+            targets,
+            destName,
+            async (t, name, onProgress) => {
+              const targetUri = dest(name);
+              const dir = targetUri.with({
+                path: targetUri.path.slice(0, targetUri.path.lastIndexOf("/")),
+              });
+              if (dir.path) await vscode.workspace.fs.createDirectory(dir);
+              const { bytes } = await backendFor(t.backendId).download(
+                t.bucket,
+                nodeKey(t),
+                onProgress,
+                abortSignal(token),
+                t.meta.size,
+              );
+              await vscode.workspace.fs.writeFile(targetUri, bytes);
+              return true;
+            },
           ),
       );
       if (done)
@@ -204,9 +180,7 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
       const trimmedNewName = newName.trim();
 
       const targetKey = joinKey(location, trimmedNewName);
-      const siblings = await backend
-        .listFiles(t.bucket, location)
-        .catch(() => []);
+      const siblings = await backend.listFiles(t.bucket, location);
       const conflict = siblings.find(
         (m) =>
           m.object_key === targetKey ||
@@ -324,7 +298,20 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
           : cfg.get<"fullPath" | "relativePath" | "custom">("insert.format")!;
       const template = cfg.get<string>("insert.template")!;
       const text = targets
-        .map((t) => renderInsertText(t, format, template))
+        .map((t) => {
+          const key = nodeKey(t);
+          const url = backendFor(t.backendId).fileUrl(t.bucket, key);
+          if (format === "fullPath") return url;
+          if (format === "relativePath") return key;
+          if (format === "custom")
+            return template.replace(
+              /\{(bucket|key|name|url)\}/g,
+              (_, p: "bucket" | "key" | "name" | "url") =>
+                ({ bucket: t.bucket, key, name: t.meta.name, url })[p],
+            );
+          const label = t.meta.name.replace(/[\[\]]/g, "\\$&");
+          return `${t.meta.type === "image" ? "!" : ""}[${label}](<${url}>)`;
+        })
         .join("\n");
       const ok = await editor.edit((b) =>
         editor.selections.forEach((s) => b.insert(s.active, text)),
@@ -348,11 +335,13 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
 
 // #region Download helpers
 // Longest common directory prefix, segment-boundary aware; "" = bucket root.
-function commonDir(paths: readonly string[]): string {
+export function commonDir(paths: readonly string[]): string {
   // Split each path once; re-splitting per segment made this O(segments·paths).
   const segs = paths.map((p) => p.split("/").slice(0, -1));
-  const common = segs[0].filter((seg, i) => segs.every((d) => d[i] === seg));
-  return common.length ? `${common.join("/")}/` : "";
+  const n = Math.min(...segs.map((d) => d.length));
+  let i = 0;
+  while (i < n && segs.every((d) => d[i] === segs[0][i])) i++;
+  return i ? `${segs[0].slice(0, i).join("/")}/` : "";
 }
 
 // Web extensions can't resolve the OS home dir, so use the configured

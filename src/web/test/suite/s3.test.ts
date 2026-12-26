@@ -73,35 +73,43 @@ const client = () =>
     async () => CREDENTIALS,
   );
 
-const xmlResponse = (body: string, status = 200): Response =>
-  new Response(body, { status });
+const listXml = (inner: string): string =>
+  `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false</IsTruncated>${inner}</ListBucketResult>`;
+
+const stubFetch = (
+  body: string | ((n: number) => string),
+  status = 200,
+): URL[] => {
+  const urls: URL[] = [];
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    urls.push(new URL((input as URL).toString()));
+    const xml = typeof body === "string" ? body : body(urls.length - 1);
+    return new Response(xml, { status });
+  };
+  return urls;
+};
 
 suite("S3Client listing", () => {
   restoreGlobal("fetch");
 
   test("parses Contents and CommonPrefixes into FileMeta", async () => {
-    const urls: URL[] = [];
-    globalThis.fetch = async (input: RequestInfo | URL) => {
-      urls.push(new URL((input as URL).toString()));
-      return xmlResponse(
-        `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-          <IsTruncated>false</IsTruncated>
-          <Contents>
-            <Key>photos/a.png</Key>
-            <LastModified>2024-01-01T00:00:00.000Z</LastModified>
-            <Size>123</Size>
-          </Contents>
-          <Contents>
-            <Key>photos/readme.txt</Key>
-            <LastModified>2024-01-02T00:00:00.000Z</LastModified>
-            <Size>45</Size>
-          </Contents>
-          <CommonPrefixes>
-            <Prefix>photos/dir/</Prefix>
-          </CommonPrefixes>
-        </ListBucketResult>`,
-      );
-    };
+    const urls = stubFetch(
+      listXml(
+        `<Contents>
+          <Key>photos/a.png</Key>
+          <LastModified>2024-01-01T00:00:00.000Z</LastModified>
+          <Size>123</Size>
+        </Contents>
+        <Contents>
+          <Key>photos/readme.txt</Key>
+          <LastModified>2024-01-02T00:00:00.000Z</LastModified>
+          <Size>45</Size>
+        </Contents>
+        <CommonPrefixes>
+          <Prefix>photos/dir/</Prefix>
+        </CommonPrefixes>`,
+      ),
+    );
     const metas = await client().listFiles("bucket", "photos");
     deq(
       metas.map((m) => [m.name, m.type, m.size, m.object_key]),
@@ -116,34 +124,26 @@ suite("S3Client listing", () => {
   });
 
   test("percent-encodes the prefix the way the canonical query does", async () => {
-    const urls: URL[] = [];
-    globalThis.fetch = async (input: RequestInfo | URL) => {
-      urls.push(new URL((input as URL).toString()));
-      return xmlResponse(
-        "<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>",
-      );
-    };
+    const urls = stubFetch(listXml(""));
     await client().listFiles("bucket", "my photos");
     assert.ok(urls[0].search.includes("prefix=my%20photos%2F"));
     assert.ok(!urls[0].search.includes("+"));
   });
 
   test("decodes named and numeric XML entities in keys", async () => {
-    globalThis.fetch = async () =>
-      xmlResponse(
+    stubFetch(
+      listXml(
         // MinIO (Go xml) writes ' as &#39; and " as &#34;.
-        `<ListBucketResult>
-          <IsTruncated>false</IsTruncated>
-          <Contents>
-            <Key>photos/it&#39;s &#34;a&amp;b&#x27;.png</Key>
-            <Size>9</Size>
-          </Contents>
-          <Contents>
-            <Key>photos/&lt;tag&gt;.txt</Key>
-            <Size>1</Size>
-          </Contents>
-        </ListBucketResult>`,
-      );
+        `<Contents>
+          <Key>photos/it&#39;s &#34;a&amp;b&#x27;.png</Key>
+          <Size>9</Size>
+        </Contents>
+        <Contents>
+          <Key>photos/&lt;tag&gt;.txt</Key>
+          <Size>1</Size>
+        </Contents>`,
+      ),
+    );
     const metas = await client().listFiles("bucket", "");
     deq(
       metas.map((m) => [m.name, m.object_key]),
@@ -172,11 +172,7 @@ suite("S3Client listing", () => {
         <Contents><Key>c.png</Key><Size>3</Size></Contents>
       </ListBucketResult>`,
     ];
-    const urls: URL[] = [];
-    globalThis.fetch = async (input: RequestInfo | URL) => {
-      urls.push(new URL((input as URL).toString()));
-      return xmlResponse(pages[urls.length - 1] ?? "");
-    };
+    const urls = stubFetch((i) => pages[i] ?? "");
     const metas = await client().listFiles("bucket", "");
     deq(
       metas.map((m) => m.name),
@@ -191,15 +187,14 @@ suite("S3Client listing", () => {
   });
 
   test("lists buckets from ListAllMyBucketsResult", async () => {
-    globalThis.fetch = async () =>
-      xmlResponse(
-        `<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-          <Buckets>
-            <Bucket><Name>one</Name></Bucket>
-            <Bucket><Name>two</Name></Bucket>
-          </Buckets>
-        </ListAllMyBucketsResult>`,
-      );
+    stubFetch(
+      `<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+        <Buckets>
+          <Bucket><Name>one</Name></Bucket>
+          <Bucket><Name>two</Name></Bucket>
+        </Buckets>
+      </ListAllMyBucketsResult>`,
+    );
     deq(await client().listBuckets(), ["one", "two"]);
   });
 });
@@ -208,29 +203,26 @@ suite("S3Client errors", () => {
   restoreGlobal("fetch");
 
   test("maps AccessDenied XML to AuthError", async () => {
-    globalThis.fetch = async () =>
-      xmlResponse(
-        `<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>`,
-        403,
-      );
+    stubFetch(
+      `<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>`,
+      403,
+    );
     await assert.rejects(client().listBuckets(), AuthError);
   });
 
   test("maps HTTP 403 with an unknown code to AuthError (expired session token)", async () => {
-    globalThis.fetch = async () =>
-      xmlResponse(
-        `<Error><Code>ExpiredToken</Code><Message>The provided token is expired</Message></Error>`,
-        403,
-      );
+    stubFetch(
+      `<Error><Code>ExpiredToken</Code><Message>The provided token is expired</Message></Error>`,
+      403,
+    );
     await assert.rejects(client().listBuckets(), AuthError);
   });
 
   test("maps other error XML to ApiError with the HTTP status", async () => {
-    globalThis.fetch = async () =>
-      xmlResponse(
-        `<Error><Code>NoSuchBucket</Code><Message>The bucket does not exist</Message></Error>`,
-        404,
-      );
+    stubFetch(
+      `<Error><Code>NoSuchBucket</Code><Message>The bucket does not exist</Message></Error>`,
+      404,
+    );
     try {
       await client().listBuckets();
       assert.fail("expected ApiError");

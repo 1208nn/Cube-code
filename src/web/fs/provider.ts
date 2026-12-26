@@ -3,7 +3,7 @@ import type { FileMeta, Invalidate, StorageBackend } from "../types";
 import { ApiCode } from "../types/cube";
 import { ApiError } from "../backends/errors";
 import type { BackendRegistry } from "../backends/registry";
-import { DirListCache, dirCacheKey, parentLocation, TtlMemo } from "../util";
+import { DirListCache, dirCacheKey, parentLocation } from "../util";
 
 const { t } = vscode.l10n;
 
@@ -46,7 +46,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
 
   // stat() hits the bucket root often; a fresh listBuckets call is a full
   // listing (S3). Short TTL bounds staleness for externally created buckets.
-  private readonly bucketLists = new TtlMemo<string[]>(30_000);
+  private readonly bucketLists = new DirListCache<string[]>(30_000);
 
   // Save lifecycle per uri: { draft } = staged, { draft, loop } = flushing,
   // { loop } = draining (editor closed mid-upload), no entry = idle.
@@ -84,7 +84,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
   // Uri.authority/path are already decoded; decoding again breaks literal '%'.
   // Invariant: authority is always a backend id (only nodeUriString/cubeUri produce URIs).
   private parse(uri: vscode.Uri): ParsedUri {
-    const [bucket = "", ...rest] = uri.path.replace(/^\//, "").split("/");
+    const [bucket, ...rest] = uri.path.replace(/^\//, "").split("/");
     return { backendId: uri.authority, bucket, key: rest.join("/") };
   }
 
@@ -120,7 +120,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
     const { backendId, bucket, key } = this.parse(uri);
     if (!bucket) return DIR_STAT;
     if (!key) {
-      const buckets = await this.bucketLists.get(backendId, () =>
+      const buckets = await this.bucketLists.list(backendId, () =>
         this.backend(uri).listBuckets(),
       );
       if (!buckets.includes(bucket))

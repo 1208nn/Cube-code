@@ -36,3 +36,24 @@ export const fakeBackend = (
   download: async () => ({ bytes: new Uint8Array(), truncated: false }),
   ...overrides,
 });
+
+/** In-memory secrets stub recording `store:`/`delete:` calls. */
+export const fakeSecrets = (initial: Record<string, string> = {}) => {
+  const values: Record<string, string> = { ...initial };
+  const calls: string[] = [];
+  return {
+    calls,
+    clear: () => {
+      for (const key of Object.keys(values)) delete values[key];
+    },
+    get: async (key: string) => values[key],
+    store: async (key: string, value: string) => {
+      values[key] = value;
+      calls.push(`store:${key}`);
+    },
+    delete: async (key: string) => {
+      delete values[key];
+      calls.push(`delete:${key}`);
+    },
+  };
+};

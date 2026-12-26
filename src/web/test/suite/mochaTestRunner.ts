@@ -1,4 +1,3 @@
-// Imports mocha for the browser, defining the `mocha` global.
 import "mocha/mocha";
 
 mocha.setup({ ui: "tdd", reporter: undefined });

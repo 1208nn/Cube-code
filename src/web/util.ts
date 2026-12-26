@@ -24,37 +24,42 @@ export const dirCacheKey = (
 
 // #region Caches
 // Dir-listing cache shared by tree + fs: cache hit wins, concurrent loads
-// share one promise.
+// share one promise. Optional ttl expires cached values on read.
 export class DirListCache<T> {
-  private readonly cache = new Map<string, T>();
-  private readonly inFlight = new Map<string, Promise<T>>();
+  private readonly cache = new Map<string, { at: number; value: T }>();
+  private readonly inFlight = new Map<
+    string,
+    { at: number; promise: Promise<T> }
+  >();
 
   // Bumped on invalidation: pre-bump listings must not write stale results back.
   private epoch = 0;
 
+  constructor(private readonly ttl = Infinity) {}
+
   list(key: string, load: () => Promise<T>): Promise<T> {
-    const cached = this.cache.get(key);
-    if (cached) return Promise.resolve(cached);
-    let pending = this.inFlight.get(key);
-    if (!pending) {
-      const at = this.epoch;
-      this.inFlight.set(
-        key,
-        (pending = load().then((v) => {
-          if (at === this.epoch) this.cache.set(key, v);
-          return v;
-        })),
-      );
-      const settle = () => {
-        if (this.inFlight.get(key) === pending) this.inFlight.delete(key);
-      };
-      pending.then(settle, settle);
-    }
-    return pending;
+    const cached = this.get(key);
+    if (cached !== undefined) return Promise.resolve(cached);
+    const entry = this.inFlight.get(key);
+    if (entry && Date.now() - entry.at < this.ttl) return entry.promise;
+    const { epoch } = this;
+    const promise = load().then((v) => {
+      if (epoch === this.epoch && this.inFlight.get(key)?.promise === promise)
+        this.cache.set(key, { at: Date.now(), value: v });
+      return v;
+    });
+    this.inFlight.set(key, { at: Date.now(), promise });
+    const settle = () => {
+      if (this.inFlight.get(key)?.promise === promise)
+        this.inFlight.delete(key);
+    };
+    promise.then(settle, settle);
+    return promise;
   }
 
   get(key: string): T | undefined {
-    return this.cache.get(key);
+    const hit = this.cache.get(key);
+    return hit && Date.now() - hit.at < this.ttl ? hit.value : undefined;
   }
 
   // Drops the listing, its ancestors, and the bucket root: stale parents
@@ -72,28 +77,6 @@ export class DirListCache<T> {
     this.epoch++;
     this.cache.clear();
     this.inFlight.clear();
-  }
-}
-
-// TTL memo: successes only; a failed load evicts itself (if still current).
-export class TtlMemo<T> {
-  private readonly entries = new Map<
-    string,
-    { at: number; value: Promise<T> }
-  >();
-  constructor(private readonly ttl: number) {}
-  get(key: string, load: () => Promise<T>): Promise<T> {
-    const hit = this.entries.get(key);
-    if (hit && Date.now() - hit.at < this.ttl) return hit.value;
-    const entry = { at: Date.now(), value: load() };
-    entry.value.catch(() => {
-      if (this.entries.get(key) === entry) this.entries.delete(key);
-    });
-    this.entries.set(key, entry);
-    return entry.value;
-  }
-  clear(): void {
-    this.entries.clear();
   }
 }
 
@@ -143,7 +126,7 @@ export async function withTransfer(
 }
 
 /** withProgress increment is a delta, not an absolute percentage. */
-export function progressReporter(
+function progressReporter(
   progress: Progress,
 ): (ratio: number, message?: string) => void {
   let reported = 0;
@@ -166,12 +149,8 @@ export function formatBytes(bytes: number): string {
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
   let i = 0;
-  while (value >= 1024 && i < units.length - 1) {
-    value /= 1024;
-    i++;
-  }
   // Rounding can reach 1024.0; bump the unit so 1048575 B reads 1.0 MB.
-  if (Number(value.toFixed(1)) >= 1024 && i < units.length - 1) {
+  while (Number(value.toFixed(1)) >= 1024 && i < units.length - 1) {
     value /= 1024;
     i++;
   }

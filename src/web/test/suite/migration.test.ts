@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import { deq, eq } from "./backendStub";
+import { deq, eq, fakeSecrets } from "./backendStub";
 import * as vscode from "vscode";
 import {
   migrateCdnKeys,
@@ -118,22 +118,6 @@ suite("migrateLegacyBackend", () => {
     for (const key of ["backend.entries", "api.url"])
       await cfg.update(key, undefined, GLOBAL);
   });
-
-  const fakeSecrets = (values: Record<string, string | undefined>) => {
-    const calls: string[] = [];
-    return {
-      calls,
-      get: async (key: string) => values[key],
-      store: async (key: string, value: string) => {
-        values[key] = value;
-        calls.push(`store:${key}`);
-      },
-      delete: async (key: string) => {
-        delete values[key];
-        calls.push(`delete:${key}`);
-      },
-    };
-  };
 
   test("creates the first backend from api.url and moves the key", async () => {
     const secrets = fakeSecrets({ "cube.apiKey": "k1" });
