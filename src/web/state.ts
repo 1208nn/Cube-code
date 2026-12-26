@@ -92,11 +92,6 @@ export const workspaceTarget = (): vscode.ConfigurationTarget =>
     ? vscode.ConfigurationTarget.Workspace
     : vscode.ConfigurationTarget.Global;
 
-export const affectsAny = (
-  e: vscode.ConfigurationChangeEvent,
-  ...keys: string[]
-): boolean => keys.some((k) => e.affectsConfiguration(k));
-
 export const setDefaultBucketRef = async (
   ref: BucketRef | undefined,
 ): Promise<void> => {

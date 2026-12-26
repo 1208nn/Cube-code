@@ -9,7 +9,7 @@ import {
 } from "../state";
 import { DirListCache, dirCacheKey, formatBytes, joinKey } from "../util";
 import type { CubeNode } from "./types";
-import { nodeKey, nodeLocation, nodeUri } from "./types";
+import { nodeKey, nodeUri } from "./types";
 
 const { t } = vscode.l10n;
 
@@ -67,7 +67,7 @@ export class CubeTreeProvider implements vscode.TreeDataProvider<CubeNode> {
     }
     if (node.kind === "backend") return this.listBuckets(node.backendId);
     if (node.kind === "file" || node.kind === "more") return [];
-    const location = nodeLocation(node);
+    const location = node.kind === "bucket" ? "" : node.key.replace(/\/$/, "");
     const cacheKey = dirCacheKey(node.backendId, node.bucket, location);
     const listing = await this.listings.list(cacheKey, async () => {
       const backend = this.registry.get(node.backendId);

@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { joinKey } from "../util";
 import { getDefaultBucketRef } from "../state";
-import { nodeLocation, type CubeNode } from "../tree";
+import type { CubeNode } from "../tree";
 import { fileItems, uploadFiles } from "../upload";
 import { type CommandContext, type Dest } from "./shared";
 
@@ -19,7 +19,7 @@ export function registerUploadCommands(
       return {
         backendId: node.backendId,
         bucket: node.bucket,
-        location: nodeLocation(node),
+        location: node.kind === "dir" ? node.key.replace(/\/$/, "") : "",
       };
 
     const def = getDefaultBucketRef();

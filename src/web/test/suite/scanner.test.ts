@@ -1,15 +1,16 @@
 import { eq } from "./backendStub";
-import {
-  buildDefaultPattern,
-  buildMatchers,
-  extractRefs,
-} from "../../language/scanner";
+import { buildMatchers, extractRefs } from "../../language/scanner";
+
+const cubeMatchers = buildMatchers(
+  [{ id: "b", url: "https://oss.example.com" }],
+  [],
+);
 
 suite("Cube reference scanner", () => {
   test("default pattern extracts bucket and decoded key", () => {
     const refs = extractRefs(
       "![x](https://oss.example.com/files/photos/a%20b/img.png)",
-      [buildDefaultPattern("https://oss.example.com/")],
+      cubeMatchers,
     );
     eq(refs.length, 1);
     eq(refs[0].bucket, "photos");
@@ -19,7 +20,7 @@ suite("Cube reference scanner", () => {
   test("default pattern stops the key at a query string", () => {
     const refs = extractRefs(
       "![x](https://oss.example.com/files/photos/a.png?v=1)",
-      [buildDefaultPattern("https://oss.example.com/")],
+      cubeMatchers,
     );
     eq(refs.length, 1);
     eq(refs[0].key, "a.png");
@@ -104,13 +105,12 @@ suite("Cube reference scanner", () => {
   });
 
   test("extractRefs respects max", () => {
-    const matcher = buildDefaultPattern("https://oss.example.com");
     const text = [
       "https://oss.example.com/files/a/1.png",
       "https://oss.example.com/files/b/2.png",
       "https://oss.example.com/files/c/3.png",
     ].join(" ");
-    eq(extractRefs(text, [matcher], 2).length, 2);
-    eq(extractRefs(text, [matcher]).length, 3);
+    eq(extractRefs(text, cubeMatchers, 2).length, 2);
+    eq(extractRefs(text, cubeMatchers).length, 3);
   });
 });

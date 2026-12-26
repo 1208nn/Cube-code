@@ -104,19 +104,12 @@ export class BackendRegistry {
     return backend;
   }
 
-  private async patch(
-    id: string,
-    fields: Partial<BackendConfig>,
-  ): Promise<void> {
-    await this.write(
-      this.list().map((b) => (b.id === id ? { ...b, ...fields } : b)),
-    );
-  }
-
   async updateBackend(id: string, url: string): Promise<void> {
     const trimmed = url.trim();
     const next = backendIdFromUrl(trimmed);
-    await this.patch(id, { url: trimmed });
+    await this.write(
+      this.list().map((b) => (b.id === id ? { ...b, url: trimmed } : b)),
+    );
     if (next !== id)
       // Both credential kinds follow the backend across its id change.
       for (const keyOf of [apiKeySecret, s3CredentialsSecret]) {
@@ -137,13 +130,19 @@ export class BackendRegistry {
   async renameBackend(id: string, name: string): Promise<void> {
     // default.backend references the backend by name; keep it in sync.
     const isDefault = getDefaultBackend()?.id === id;
-    await this.patch(id, { name });
+    await this.write(
+      this.list().map((b) => (b.id === id ? { ...b, name } : b)),
+    );
     if (isDefault) await updateSetting("default.backend", name);
   }
 
   /** Empty input clears the CDN so public URLs fall back to the backend URL. */
   async setCdnUrl(id: string, cdn: string): Promise<void> {
-    await this.patch(id, { cdn: cdn.trim() || undefined });
+    await this.write(
+      this.list().map((b) =>
+        b.id === id ? { ...b, cdn: cdn.trim() || undefined } : b,
+      ),
+    );
   }
 
   /** An unqualified bucket uses the first backend; a named one must match exactly. */

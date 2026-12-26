@@ -1,9 +1,10 @@
 import * as vscode from "vscode";
 import type { BackendRegistry } from "../backends/registry";
 import type { Invalidate } from "../types";
-import { fileItems, uploadFiles } from "../upload";
+import { fileItems, uploadFiles, type UploadItem } from "../upload";
+import { parentLocation } from "../util";
 import type { CubeNode } from "./types";
-import { nodeLocation, nodeUriString } from "./types";
+import { nodeUriString } from "./types";
 
 const { t } = vscode.l10n;
 
@@ -40,33 +41,27 @@ export class CubeDragDropController implements vscode.TreeDragAndDropController<
       return;
     }
     const { backendId, bucket } = target;
-    const location = nodeLocation(target);
+    const location =
+      target.kind === "file"
+        ? parentLocation(target.key)
+        : target.kind === "dir"
+          ? target.key.replace(/\/$/, "")
+          : "";
 
+    const files: UploadItem[] = [];
     const uriItem = dataTransfer.get("text/uri-list");
-    const uris: vscode.Uri[] = [];
-    if (uriItem) {
-      const text = await uriItem.asString();
-      for (const line of text.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith("#")) continue;
-        const uri = vscode.Uri.parse(trimmed);
+    if (uriItem)
+      for (const line of (await uriItem.asString()).split(/\r?\n/)) {
+        const uri = vscode.Uri.parse(line.trim());
         if (uri.scheme === "file" || uri.scheme === "vscode-remote")
-          uris.push(uri);
+          files.push(...fileItems([uri]));
       }
-    }
-    const files = fileItems(uris);
-    // Both sources can carry the same items; keep the first copy.
-    const seenNames = new Set(files.map((f) => f.name));
 
-    // OS drag into a web host: browser File objects. Skip non-file mimes so
-    // the uri-list string isn't treated as a file.
+    // OS drag into a web host: browser File objects.
     for (const [mime, item] of dataTransfer) {
       if (mime === "text/uri-list") continue;
       const file = item.asFile();
-      if (file && !seenNames.has(file.name)) {
-        seenNames.add(file.name);
-        files.push({ name: file.name, read: async () => file.data() });
-      }
+      if (file) files.push({ name: file.name, read: async () => file.data() });
     }
 
     if (!files.length) return;

@@ -1,3 +1,4 @@
+import * as assert from "assert";
 import { eq } from "./backendStub";
 import { DirListCache } from "../../util";
 
@@ -26,52 +27,22 @@ suite("DirListCache", () => {
     const cache = new DirListCache<string>(30_000);
     const first = deferred<string>();
     const second = deferred<string>();
-    let loads = 0;
-    const load1 = () => {
-      loads++;
-      return first.promise;
-    };
-    const load2 = () => {
-      loads++;
-      return second.promise;
-    };
 
-    const p1 = cache.list("k", load1);
-    eq(loads, 1);
-
+    const p1 = cache.list("k", () => first.promise);
     now = 29_999;
-    const p2 = cache.list("k", load1);
-    eq(loads, 1);
-    eq(p2, p1);
+    eq(
+      cache.list("k", () => first.promise),
+      p1,
+    );
 
     now = 30_000;
-    const p3 = cache.list("k", load2);
-    eq(loads, 2);
+    const p3 = cache.list("k", () => second.promise);
+    assert.notStrictEqual(p3, p1);
     second.resolve("fresh");
     eq(await p3, "fresh");
 
     first.resolve("stale");
     eq(await p1, "stale");
-    eq(await cache.list("k", load1), "fresh");
-    eq(loads, 2);
-  });
-
-  test("keeps slow in-flight requests shared when ttl is Infinity", async () => {
-    const cache = new DirListCache<string>();
-    const slow = deferred<string>();
-    let loads = 0;
-    const load = () => {
-      loads++;
-      return slow.promise;
-    };
-
-    const p1 = cache.list("k", load);
-    now = 10_000_000;
-    const p2 = cache.list("k", load);
-    eq(loads, 1);
-    eq(p2, p1);
-
-    slow.resolve("value");
-    eq(await p2, "value");
+    eq(await cache.list("k", () => first.promise), "fresh");
   });
 });

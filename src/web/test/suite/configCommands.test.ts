@@ -63,14 +63,10 @@ suite("cube.setApiKey S3 session token prompt", () => {
     vscode.window.showErrorMessage = originalError;
   });
 
-  const runSetApiKey = (answers: Array<string | undefined>) => {
-    vscode.window.showInputBox = async () => answers.shift();
-    return handlers["cube.setApiKey"]();
-  };
-
   test("cancelling the session token prompt saves nothing and shows no error", async () => {
     const answers: Array<string | undefined> = ["AK", "SK", undefined];
-    await runSetApiKey(answers);
+    vscode.window.showInputBox = async () => answers.shift();
+    await handlers["cube.setApiKey"]();
 
     deq(saved, []);
     deq(errors, []);
@@ -80,7 +76,8 @@ suite("cube.setApiKey S3 session token prompt", () => {
 
   test("leaving the session token empty saves credentials without sessionToken", async () => {
     const answers: Array<string | undefined> = ["AK", "SK", ""];
-    await runSetApiKey(answers);
+    vscode.window.showInputBox = async () => answers.shift();
+    await handlers["cube.setApiKey"]();
 
     deq(saved, [{ accessKeyId: "AK", secretAccessKey: "SK" }]);
     deq(errors, []);

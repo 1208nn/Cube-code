@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
 import {
-  affectsAny,
   getDefaultBackend,
   getDefaultBucketRef,
   setContext,
@@ -28,7 +27,8 @@ const syncDefaultBucket = (ctx: CommandContext) => {
   ctx.context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
-        affectsAny(e, "cube-oss.default.bucket", "cube-oss.default.backend")
+        e.affectsConfiguration("cube-oss.default.bucket") ||
+        e.affectsConfiguration("cube-oss.default.backend")
       ) {
         run();
         ctx.tree.refresh();
@@ -66,8 +66,6 @@ export function registerConfigCommands(
   const ask = (options: vscode.InputBoxOptions) =>
     vscode.window.showInputBox({ ignoreFocusOut: true, ...options });
 
-  const nonEmpty = (msg: string) => (v: string) => (v.trim() ? undefined : msg);
-
   const askApiKey = (name: string) =>
     ask({
       title: t("Cube: Set API Key"),
@@ -82,7 +80,7 @@ export function registerConfigCommands(
         ? t("S3-compatible endpoint URL, e.g. https://s3.example.com")
         : t("Cube OSS backend URL, e.g. https://oss.example.com"),
       ...(value !== undefined && { value }),
-      validateInput: nonEmpty(t("URL cannot be empty")),
+      validateInput: (v) => (v.trim() ? undefined : t("URL cannot be empty")),
     });
 
   const askS3Credentials = async (
@@ -93,7 +91,9 @@ export function registerConfigCommands(
         title: t("Cube: Set API Key"),
         prompt,
         password,
-        validateInput: emptyError ? nonEmpty(emptyError) : undefined,
+        validateInput: emptyError
+          ? (v: string) => (v.trim() ? undefined : emptyError)
+          : undefined,
       }).then((v) => v?.trim());
     const accessKeyId = await askField(
       t("Enter the S3 access key ID for backend {0}", name),
@@ -224,7 +224,8 @@ export function registerConfigCommands(
         title: t("Cube: Add Backend"),
         prompt: t("S3 region, e.g. us-east-1"),
         value: "us-east-1",
-        validateInput: nonEmpty(t("Region cannot be empty")),
+        validateInput: (v) =>
+          v.trim() ? undefined : t("Region cannot be empty"),
       });
       if (!region?.trim()) return;
       const creds = await askS3Credentials(url);

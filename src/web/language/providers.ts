@@ -100,6 +100,11 @@ export function refPrefix(
 // #region Backend resolution
 type StatResult = { backend: StorageBackend; stat: vscode.FileStat };
 
+const STAT_TTL = 30_000;
+const statMemo = new DirListCache<StatResult>(STAT_TTL);
+
+export const invalidateStatCache = () => statMemo.clear();
+
 function candidateBackends(
   deps: LanguageDeps,
   backendId?: string,
@@ -111,33 +116,26 @@ function candidateBackends(
 
 /** Owned refs try only their backend; ownerless (custom pattern) ones try each.
  * Throws the last error; no candidate at all = unconfigured (ConfigError). */
-async function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
-  let lastError: Error | undefined;
-  for (const backend of candidateBackends(deps, ref.backendId))
-    try {
-      return {
-        backend,
-        stat: await vscode.workspace.fs.stat(
-          cubeUri(backend.id, ref.bucket, ref.key),
-        ),
-      };
-    } catch (e) {
-      lastError = e instanceof Error ? e : new Error(String(e));
-    }
-  throw lastError ?? new ConfigError();
+function statRef(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
+  const cacheKey = JSON.stringify([ref.backendId ?? "", ref.bucket, ref.key]);
+  return statMemo.list(cacheKey, async () => {
+    let lastError: Error | undefined;
+    for (const backend of candidateBackends(deps, ref.backendId))
+      try {
+        return {
+          backend,
+          stat: await vscode.workspace.fs.stat(
+            cubeUri(backend.id, ref.bucket, ref.key),
+          ),
+        };
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error(String(e));
+      }
+    throw lastError ?? new ConfigError();
+  });
 }
 
 // #endregion
-
-const STAT_TTL = 30_000;
-const statMemo = new DirListCache<StatResult>(STAT_TTL);
-
-export const invalidateStatCache = () => statMemo.clear();
-
-function statRefCached(deps: LanguageDeps, ref: CubeRef): Promise<StatResult> {
-  const cacheKey = JSON.stringify([ref.backendId ?? "", ref.bucket, ref.key]);
-  return statMemo.list(cacheKey, () => statRef(deps, ref));
-}
 
 async function refUri(
   deps: LanguageDeps,
@@ -145,7 +143,7 @@ async function refUri(
 ): Promise<vscode.Uri | undefined> {
   const backendId =
     ref.backendId ??
-    (await statRefCached(deps, ref).catch(() => undefined))?.backend.id;
+    (await statRef(deps, ref).catch(() => undefined))?.backend.id;
   return backendId ? cubeUri(backendId, ref.bucket, ref.key) : undefined;
 }
 
@@ -252,7 +250,7 @@ export function registerProviders(
         md.appendMarkdown("**");
         md.appendText(ref.key.split("/").pop()!);
         md.appendMarkdown("**\n\n");
-        const statRes = await statRefCached(deps, ref).catch(() => undefined);
+        const statRes = await statRef(deps, ref).catch(() => undefined);
         // Keep the owning backend even when stat fails: fileUrl still works.
         const backend =
           statRes?.backend ??
@@ -286,13 +284,12 @@ export async function validateDocument(
   deps: LanguageDeps,
   collection: vscode.DiagnosticCollection,
   document: vscode.TextDocument,
-  text = document.getText(),
 ): Promise<void> {
   const { version } = document;
   const results = await Promise.all(
-    extractRefs(text, getMatchers(deps)).map(async (ref) => {
+    extractRefs(document.getText(), getMatchers(deps)).map(async (ref) => {
       try {
-        await statRefCached(deps, ref);
+        await statRef(deps, ref);
       } catch (e) {
         if (!(e instanceof vscode.FileSystemError && e.code === "FileNotFound"))
           return;

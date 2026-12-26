@@ -26,7 +26,7 @@ export function registerLanguageFeatures(
       collection.delete(document.uri);
       return;
     }
-    void validateDocument(deps, collection, document, text);
+    void validateDocument(deps, collection, document);
   }
 
   function revalidateAll(): void {

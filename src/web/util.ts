@@ -125,25 +125,6 @@ export async function withTransfer(
   );
 }
 
-/** withProgress increment is a delta, not an absolute percentage. */
-function progressReporter(
-  progress: Progress,
-): (ratio: number, message?: string) => void {
-  let reported = 0;
-  let lastMessage: string | undefined;
-  return (ratio, message) => {
-    const pct = Math.min(100, Math.max(0, Math.round(ratio * 100)));
-    if (message !== undefined) lastMessage = message;
-    const increment = Math.max(0, pct - reported);
-    reported = pct;
-    progress.report(
-      increment > 0
-        ? { increment, message: lastMessage }
-        : { message: lastMessage },
-    );
-  };
-}
-
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   const units = ["KB", "MB", "GB", "TB"];
@@ -168,7 +149,14 @@ export async function withFileProgress<T>(
     onProgress: (loaded: number, total: number) => void,
   ) => Promise<boolean>,
 ): Promise<boolean> {
-  const report = progressReporter(progress);
+  let reported = 0;
+  // withProgress increment is a delta, not an absolute percentage.
+  const report = (ratio: number, message?: string) => {
+    const pct = Math.min(100, Math.max(0, Math.round(ratio * 100)));
+    const increment = Math.max(0, pct - reported);
+    reported = pct;
+    progress.report(increment > 0 ? { increment, message } : { message });
+  };
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     const label = name(item);

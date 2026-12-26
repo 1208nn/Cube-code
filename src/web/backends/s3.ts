@@ -83,18 +83,6 @@ const xmlBlocks = (xml: string, tag: string): string[] =>
   );
 // #endregion
 
-/** Map an S3 XML error body (<Error><Code>..<Message>..</Error>) to the
- *  extension's error types. */
-function errorFrom(status: number, body: string): Error {
-  const code = xmlText(body, "Code");
-  const message = xmlText(body, "Message");
-  if (status === 403 || (code && AUTH_CODES.has(code)))
-    return new AuthError(
-      t("S3 access was denied. Check the access keys and bucket policy."),
-    );
-  return new ApiError(message || code || String(status), status);
-}
-
 /** Client for any S3-compatible endpoint: SigV4 auth, path-style URLs. */
 export class S3Client implements StorageBackend {
   constructor(
@@ -144,7 +132,15 @@ export class S3Client implements StorageBackend {
 
   private async assertOk(resp: Response): Promise<void> {
     if (resp.ok) return;
-    throw errorFrom(resp.status, await resp.text());
+    // Map an S3 XML error body (<Error><Code>..<Message>..</Error>) to error types.
+    const xml = await resp.text();
+    const code = xmlText(xml, "Code");
+    const message = xmlText(xml, "Message");
+    if (resp.status === 403 || AUTH_CODES.has(code))
+      throw new AuthError(
+        t("S3 access was denied. Check the access keys and bucket policy."),
+      );
+    throw new ApiError(message || code || String(resp.status), resp.status);
   }
 
   async listBuckets(): Promise<string[]> {

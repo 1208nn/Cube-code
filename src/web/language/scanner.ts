@@ -46,13 +46,6 @@ function buildPathPattern(
   };
 }
 
-export function buildDefaultPattern(
-  apiUrl: string,
-  backendId?: string,
-): RefMatcher {
-  return buildPathPattern(apiUrl, "files/", backendId);
-}
-
 // Custom patterns use named `bucket`/`key` groups or positional $1/$2.
 // Invalid regexes are skipped so one bad pattern can't disable the feature.
 export function buildMatchers(

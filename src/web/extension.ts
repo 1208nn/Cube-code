@@ -5,7 +5,7 @@ import { registerCommands } from "./commands";
 import { CubeFileSystemProvider } from "./fs/provider";
 import { registerLanguageFeatures } from "./language";
 import { runMigrations } from "./migration";
-import { affectsAny, setContext, syncToggleContextKeys } from "./state";
+import { setContext, syncToggleContextKeys } from "./state";
 import { CubeDragDropController, CubeTreeProvider } from "./tree";
 
 export async function activate(
@@ -70,15 +70,15 @@ export async function activate(
       tree.refresh();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (affectsAny(e, "cube-oss.webp.convert", "cube-oss.filename.uuid"))
+      if (
+        e.affectsConfiguration("cube-oss.webp.convert") ||
+        e.affectsConfiguration("cube-oss.filename.uuid")
+      )
         syncToggleContextKeys();
       if (
-        affectsAny(
-          e,
-          "cube-oss.backend.entries",
-          "cube-oss.backend.types",
-          "cube-oss.backend.regions",
-        )
+        e.affectsConfiguration("cube-oss.backend.entries") ||
+        e.affectsConfiguration("cube-oss.backend.types") ||
+        e.affectsConfiguration("cube-oss.backend.regions")
       ) {
         fsProvider.invalidateAll();
         void syncContext();
