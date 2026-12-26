@@ -329,6 +329,34 @@ export function registerFileCommands(ctx: CommandContext): vscode.Disposable[] {
         preserveFocus: true,
       });
     }),
+
+    vscode.workspace.registerTextDocumentContentProvider("cube-original", {
+      provideTextDocumentContent: async (uri) => {
+        const [bucket, ...rest] = uri.path.replace(/^\//, "").split("/");
+        const { bytes } = await backendFor(uri.authority).download(
+          bucket,
+          rest.join("/"),
+        );
+        return new TextDecoder().decode(bytes);
+      },
+    }),
+
+    reg("cube.diffWithRemote", async (arg?: vscode.Uri | CubeNode) => {
+      const uri =
+        arg instanceof vscode.Uri
+          ? arg
+          : arg?.kind === "file"
+            ? nodeUri(arg)
+            : vscode.window.activeTextEditor?.document.uri;
+      if (uri?.scheme !== "cube") return;
+      await vscode.commands.executeCommand(
+        "vscode.diff",
+        // Unique query fetches a fresh left snapshot; right reuses the live model with unsaved edits.
+        uri.with({ scheme: "cube-original", query: String(Date.now()) }),
+        uri,
+        l10n("{0} (Remote)", uri.path.split("/").pop()!),
+      );
+    }),
   ];
   // #endregion
 }

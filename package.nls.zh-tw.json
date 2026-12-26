@@ -46,6 +46,7 @@
   "command.copyRelativePathWithBucket": "複製相對路徑（含 Bucket）",
   "command.copyRelativePathWithoutBucket": "複製相對路徑（不含 Bucket）",
   "command.openFile": "開啟檔案",
+  "command.diffWithRemote": "與遠端對比",
   "walkthrough.title": "Cube OSS 入門",
   "walkthrough.description": "連線後端，開始在 VS Code 中管理檔案。",
   "walkthrough.step.apiUrl.title": "新增後端",

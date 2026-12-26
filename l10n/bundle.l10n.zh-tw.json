@@ -130,5 +130,6 @@
   "CDN URLs apply to Cube backends only.": "CDN 位址僅對 Cube 後端有效。",
   "S3 endpoint URL is not configured": "S3 端點位址未設定",
   "S3 access keys are missing or invalid. Run 'Cube: Set API Key' first.": "S3 存取金鑰缺失或無效，請先執行「Cube: Set API Key」。",
-  "S3 access was denied. Check the access keys and bucket policy.": "S3 存取被拒絕，請檢查存取金鑰與 bucket 政策。"
+  "S3 access was denied. Check the access keys and bucket policy.": "S3 存取被拒絕，請檢查存取金鑰與 bucket 政策。",
+  "{0} (Remote)": "{0}（遠端對比）"
 }

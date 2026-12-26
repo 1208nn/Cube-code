@@ -195,6 +195,11 @@
         "command": "cube.openFile",
         "title": "%command.openFile%",
         "category": "Cube"
+      },
+      {
+        "command": "cube.diffWithRemote",
+        "title": "%command.diffWithRemote%",
+        "category": "Cube"
       }
     ],
     "configuration": [
@@ -608,6 +613,13 @@
           "group": "3_more"
         }
       ],
+      "editor/context": [
+        {
+          "command": "cube.diffWithRemote",
+          "when": "resourceScheme == cube",
+          "group": "diff@1"
+        }
+      ],
       "view/item/context": [
         {
           "command": "cube.renameBackend",
@@ -643,6 +655,11 @@
           "command": "cube.downloadFile",
           "when": "view == cubeExplorer && viewItem =~ /^(file|image)$/",
           "group": "2_action"
+        },
+        {
+          "command": "cube.diffWithRemote",
+          "when": "view == cubeExplorer && viewItem == file",
+          "group": "2_action@1"
         },
         {
           "command": "cube.renameFile",

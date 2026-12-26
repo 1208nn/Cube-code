@@ -52,6 +52,7 @@
   "command.copyRelativePathWithoutBucket": "Copy Relative Path (without Bucket)",
   "command.insertFile": "Insert at Cursor",
   "command.openFile": "Open File",
+  "command.diffWithRemote": "Compare with Remote",
   "walkthrough.title": "Get Started with Cube OSS",
   "walkthrough.description": "Connect your backend and start managing files from VS Code.",
   "walkthrough.step.apiUrl.title": "Add your backend",
