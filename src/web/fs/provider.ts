@@ -242,15 +242,22 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
         if (!(e instanceof ApiError && e.code === ApiCode.FileAlreadyExists))
           throw e;
         const overwriteLabel = t("Force Overwrite");
-        const choice = await vscode.window.showInformationMessage(
-          t(
-            "File already exists: {0}\nForce overwrite (delete and re-upload)?",
-            fileName,
-          ),
-          { modal: false },
-          overwriteLabel,
-          t("Cancel"),
-        );
+        const viewChangesLabel = t("View Changes");
+        let choice: string | undefined;
+        do {
+          choice = await vscode.window.showInformationMessage(
+            t(
+              "File already exists: {0}\nForce overwrite (delete and re-upload)?",
+              fileName,
+            ),
+            { modal: false },
+            overwriteLabel,
+            viewChangesLabel,
+            t("Cancel"),
+          );
+          if (choice === viewChangesLabel)
+            await vscode.commands.executeCommand("cube.diffWithRemote", uri);
+        } while (choice === viewChangesLabel);
         if (!entry.draft) return;
         if (choice !== overwriteLabel) {
           await vscode.window.showInformationMessage(
