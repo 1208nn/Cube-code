@@ -241,13 +241,13 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
         // The backend rejects an existing key with FileAlreadyExists.
         if (!(e instanceof ApiError && e.code === ApiCode.FileAlreadyExists))
           throw e;
-        const overwriteLabel = t("Force Overwrite");
+        const overwriteLabel = t("Overwrite");
         const viewChangesLabel = t("View Changes");
         let choice: string | undefined;
         do {
           choice = await vscode.window.showInformationMessage(
             t(
-              "File already exists: {0}\nForce overwrite (delete and re-upload)?",
+              "Remote file {0} exists.\nOverwrite deletes the original first.",
               fileName,
             ),
             { modal: false },
@@ -261,7 +261,7 @@ export class CubeFileSystemProvider implements vscode.FileSystemProvider {
         if (!entry.draft) return;
         if (choice !== overwriteLabel) {
           await vscode.window.showInformationMessage(
-            t("Cube: Overwrite cancelled; changes remain in the editor."),
+            t("Cube: Overwrite cancelled (not uploaded)."),
           );
           return;
         }

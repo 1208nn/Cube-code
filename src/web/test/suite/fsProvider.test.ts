@@ -37,7 +37,7 @@ suite("CubeFileSystemProvider save", () => {
     const state = { prompted: false };
     vscode.window.showInformationMessage = async () => {
       state.prompted = true;
-      return vscode.l10n.t("Force Overwrite");
+      return vscode.l10n.t("Overwrite");
     };
     vscode.window.showErrorMessage = async () => undefined;
     cleanups.push(() => {
